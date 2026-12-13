@@ -5,6 +5,8 @@ import {
   Cell,
   Tooltip,
 } from "recharts";
+import { useAppTheme } from "../../context/AppThemeContext";
+import { categoricalColors } from "./chartColors";
 
 interface AnalyticsPieChartProps {
   data: { name: string; value: number }[];
@@ -14,9 +16,10 @@ interface AnalyticsPieChartProps {
 
 export const AnalyticsPieChart = ({
   data,
-  height = 400,
-  colors = ["#8884d8", "#82ca9d", "#ffc658", "#ff7f7f", "#a28bfd"],
+  height = 340,
+  colors = categoricalColors,
 }: AnalyticsPieChartProps) => {
+  const { isDark } = useAppTheme();
   const total = data.reduce((acc, d) => acc + d.value, 0);
 
   return (
@@ -24,20 +27,30 @@ export const AnalyticsPieChart = ({
       <ResponsiveContainer>
         <PieChart>
           <Tooltip
+            contentStyle={{
+              background: isDark ? "#1f2937" : "#ffffff",
+              border: `1px solid ${isDark ? "#1e293b" : "#e2e8f0"}`,
+              borderRadius: 8,
+              fontSize: 12,
+              color: isDark ? "#e5e7eb" : "#111827",
+            }}
             formatter={(value, _name, props) => {
               const percent = ((value as number) / total) * 100;
-              return [`${value} unidades (${percent.toFixed(1)}%)`, props.payload.name];
+              return [
+                `${value} unidades (${percent.toFixed(1)}%)`,
+                props.payload.name,
+              ];
             }}
           />
 
           <Pie
             data={data}
             dataKey="value"
-            outerRadius="80%"
-            label={({ name, value }) => {
-              const percent = (value / total) * 100;
-              return `${name} (${value}) - ${percent.toFixed(1)}%`;
-            }}
+            outerRadius="78%"
+            innerRadius="48%"
+            paddingAngle={2}
+            stroke={isDark ? "#1f2937" : "#ffffff"}
+            strokeWidth={2}
           >
             {data.map((_, i) => (
               <Cell key={i} fill={colors[i % colors.length]} />

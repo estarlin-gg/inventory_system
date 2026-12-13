@@ -1,112 +1,226 @@
-import {
-  ArrowLeftIcon,
-  Button,
-  HelperText,
-  Label,
-  Textarea,
-  TextInput,
-} from "flowbite-react";
+import { useEffect, useRef } from "react";
 import { useForm } from "react-hook-form";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useParams } from "react-router-dom";
 import { zodResolver } from "@hookform/resolvers/zod";
+import { HiOutlineArrowLeft } from "react-icons/hi";
 import { ProductCreate, productCreateSchema } from "../../models/product";
-import { useStore } from "../../store/store";
 import { useProductActions } from "../../actions/product-actions";
+import { useProductQuery } from "../../queries/useProductQuery";
+import { Loading } from "../ui/Loading";
+import { PageHeader } from "../ui/PageHeader";
+import { Button } from "../ui/Button";
+import { TextArea, TextInput } from "../ui/FormControls";
+
+/**
+ * Los inputs numéricos entregan strings. Los campos vacíos se normalizan a 0
+ * (para que un formulario incompleto no produzca `NaN`) y los valores no
+ * numéricos se dejan como `NaN` para que Zod muestre un error claro.
+ */
+const toNumber = (value: string): number => {
+  if (value === undefined || value === null || value.trim() === "") return 0;
+  const parsed = Number(value);
+  return Number.isFinite(parsed) ? parsed : NaN;
+};
+
+const emptyProduct: ProductCreate = {
+  product_name: "",
+  description: "",
+  price: 0,
+  cost: 0,
+  discount: 0,
+  stock: 0,
+};
 
 export const ProductForm = () => {
+  const { id } = useParams<{ id: string }>();
+  const isEditing = id !== undefined;
+  const parsedId = isEditing ? Number(id) : null;
+  const isValidId =
+    parsedId !== null && Number.isInteger(parsedId) && parsedId > 0;
+
+  const { productsQuery } = useProductQuery();
   const { handleCreateProduct, handleUpdateProduct } = useProductActions();
-  const selectedProduct = useStore((s) => s.selectedProduct);
   const navigate = useNavigate();
+
+  const product =
+    isValidId && productsQuery.data
+      ? productsQuery.data.find((item) => item.product_id === parsedId)
+      : undefined;
+
   const {
     handleSubmit,
     register,
-    formState: { errors },
+    reset,
+    formState: { errors, isSubmitting },
   } = useForm<ProductCreate>({
-    defaultValues: selectedProduct ?? { cost: 0 },
+    defaultValues: emptyProduct,
     resolver: zodResolver(productCreateSchema),
   });
 
-  const onSubmit = (data: ProductCreate) => {
-    if (selectedProduct) {
-      handleUpdateProduct(selectedProduct.product_id, data, () => navigate(-1));
-    } else {
-      handleCreateProduct(data, () => navigate(-1));
+  // Evita que un refetch en segundo plano (por ejemplo, tras una venta)
+  // sobrescriba lo que el usuario está editando.
+  const loadedProductId = useRef<number | null>(null);
+
+  useEffect(() => {
+    if (isEditing && product) {
+      if (loadedProductId.current === product.product_id) return;
+      loadedProductId.current = product.product_id;
+
+      reset({
+        product_name: product.product_name,
+        description: product.description ?? "",
+        price: product.price,
+        cost: product.cost,
+        discount: product.discount ?? 0,
+        stock: product.stock,
+      });
+      return;
     }
+
+    if (!isEditing) {
+      loadedProductId.current = null;
+      reset(emptyProduct);
+    }
+  }, [isEditing, product, reset]);
+
+  if (isEditing && productsQuery.isLoading) return <Loading />;
+
+  if (isEditing && productsQuery.isError) {
+    return (
+      <section className="space-y-6">
+        <Link
+          to="/inventory"
+          className="inline-flex items-center gap-2 text-sm font-medium text-gray-500 transition hover:text-blue-600 dark:text-gray-400 dark:hover:text-blue-300"
+        >
+          <HiOutlineArrowLeft size={18} />
+          Volver al inventario
+        </Link>
+        <PageHeader title="No se pudo cargar el producto" />
+        <p className="rounded-lg border border-dashed border-gray-200 bg-white p-6 text-sm text-gray-500 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-400">
+          Ocurrió un error al consultar el inventario. Intenta recargar la
+          página.
+        </p>
+      </section>
+    );
+  }
+
+  // Un id inválido en la URL NUNCA debe abrir el formulario en modo creación:
+  // eso era lo que duplicaba productos al editar por URL directa.
+  if (isEditing && (!isValidId || !product)) {
+    return (
+      <section className="space-y-6">
+        <Link
+          to="/inventory"
+          className="inline-flex items-center gap-2 text-sm font-medium text-gray-500 transition hover:text-blue-600 dark:text-gray-400 dark:hover:text-blue-300"
+        >
+          <HiOutlineArrowLeft size={18} />
+          Volver al inventario
+        </Link>
+        <PageHeader title="Producto no encontrado" />
+        <p className="rounded-lg border border-dashed border-gray-200 bg-white p-6 text-sm text-gray-500 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-400">
+          El producto que intentas editar no existe o fue eliminado.
+        </p>
+      </section>
+    );
+  }
+
+  const onSubmit = async (data: ProductCreate) => {
+    if (isEditing) {
+      if (!isValidId || !product) return;
+      await handleUpdateProduct(product.product_id, data, () =>
+        navigate("/inventory")
+      );
+      return;
+    }
+
+    await handleCreateProduct(data, () => navigate("/inventory"));
   };
 
   return (
-    <section className="w-full">
-      <Link to={"../"}>
-        <ArrowLeftIcon className="text-3xl" />
+    <section className="space-y-6">
+      <Link
+        to="/inventory"
+        className="inline-flex items-center gap-2 text-sm font-medium text-gray-500 transition hover:text-blue-600 dark:text-gray-400 dark:hover:text-blue-300"
+      >
+        <HiOutlineArrowLeft size={18} />
+        Volver al inventario
       </Link>
-      <div className="flex items-center gap-3 mb-4 mt-4 border-b py1">
-        <h2 className="text-3xl font-semibold">
-          {selectedProduct?.product_id ? "Editar producto" : "Crear Producto"}
-        </h2>
-      </div>
+
+      <PageHeader title={isEditing ? "Editar producto" : "Crear producto"} />
 
       <form
         onSubmit={handleSubmit(onSubmit)}
-        className="grid lg:grid-cols-2 gap-4"
+        className="rounded-lg border border-gray-200 bg-white p-5 shadow-sm sm:p-6 dark:border-gray-700 dark:bg-gray-800"
       >
-        <div>
-          <Label className="text-lg">Nombre:</Label>
+        <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
           <TextInput
-            color={errors.product_name ? "failure" : "gray"}
+            label="Nombre"
+            placeholder="Nombre del producto"
+            required
+            error={errors.product_name?.message}
             {...register("product_name")}
           />
-          <HelperText>
-            {errors.product_name && <span>{errors.product_name.message}</span>}
-          </HelperText>
-        </div>
-        <div>
-          <Label className="text-lg">Precio:</Label>
+
           <TextInput
+            label="Precio de venta"
             type="number"
-            color={errors.price ? "failure" : "gray"}
-            {...register("price", { valueAsNumber: true })}
+            step="0.01"
+            min="0"
+            placeholder="0.00"
+            required
+            error={errors.price?.message}
+            {...register("price", { setValueAs: toNumber })}
           />
-          <HelperText>
-            {errors.price && <span>{errors.price.message}</span>}
-          </HelperText>
-        </div>
-        <div>
-          <Label className="text-lg">Costo:</Label>
+
           <TextInput
+            label="Costo de adquisición"
             type="number"
-            color={errors.cost ? "failure" : "gray"}
-            placeholder="Costo de adquisición"
-            {...register("cost", { valueAsNumber: true })}
+            step="0.01"
+            min="0"
+            placeholder="0.00"
+            error={errors.cost?.message}
+            {...register("cost", { setValueAs: toNumber })}
           />
-          <HelperText>
-            {errors.cost && <span>{errors.cost.message}</span>}
-          </HelperText>
-        </div>
-        <div>
-          <Label className="text-lg">Descuento:</Label>
+
           <TextInput
+            label="Descuento (%)"
             type="number"
-            {...register("discount", { valueAsNumber: true })}
+            min="0"
+            max="100"
+            placeholder="0"
+            error={errors.discount?.message}
+            {...register("discount", { setValueAs: toNumber })}
           />
-        </div>
-        <div>
-          <Label className="text-lg">Stock:</Label>
+
           <TextInput
-            color={errors.stock ? "failure" : "gray"}
+            label="Stock"
             type="number"
-            {...register("stock", { valueAsNumber: true })}
+            min="0"
+            step="1"
+            placeholder="0"
+            error={errors.stock?.message}
+            {...register("stock", { setValueAs: toNumber })}
           />
-          <HelperText>
-            {errors.stock && <span>{errors.stock.message}</span>}
-          </HelperText>
+
+          <TextArea
+            label="Descripción"
+            placeholder="Describe el producto (opcional)"
+            containerClassName="lg:col-span-2"
+            {...register("description")}
+          />
         </div>
-        <div className="lg:col-span-2">
-          <Label className="text-lg">Descripción:</Label>
-          <Textarea className="h-56" {...register("description")} />
-        </div>
-        <div>
-          <Button type="submit" className="w-full lg:w-2xs">
-            {selectedProduct ? "Actualizar" : "Crear"}
+
+        <div className="mt-6 flex flex-col-reverse gap-3 border-t border-gray-200 pt-5 sm:flex-row sm:justify-end dark:border-gray-700">
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => navigate("/inventory")}
+            disabled={isSubmitting}
+          >
+            Cancelar
+          </Button>
+          <Button type="submit" loading={isSubmitting}>
+            {isEditing ? "Guardar cambios" : "Crear producto"}
           </Button>
         </div>
       </form>

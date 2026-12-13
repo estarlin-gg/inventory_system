@@ -1,5 +1,4 @@
-import { useState } from "react";
-import { TextInput, Table, TableBody, TableCell, TableHead, TableHeadCell, TableRow } from "flowbite-react";
+import { useState, useMemo } from "react";
 import { BiSearch } from "react-icons/bi";
 import { MdAttachMoney, MdInventory, MdTrendingUp } from "react-icons/md";
 import { AnalyticsSelect } from "../components/analytics/AnalyticsSelect";
@@ -7,9 +6,19 @@ import { Stat } from "../components/chart/Stat";
 import { useFinancialAnalytics } from "../hooks/useFinancialAnalytics";
 import { useHistoryQuery } from "../queries/useHistoryQuery";
 import { Loading } from "../components/ui/Loading";
+import { PageHeader } from "../components/ui/PageHeader";
 import { formatCurrency } from "../helpers/formatCurrency";
 import { Mode, Period } from "../models/analytic";
-import { useMemo } from "react";
+import { TextInput } from "../components/ui/FormControls";
+import {
+  DataTable,
+  EmptyState,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeadCell,
+  TableRow,
+} from "../components/ui/DataTable";
 
 export const FinancialPage = () => {
   const [period, setPeriod] = useState<Period>("year");
@@ -36,26 +45,22 @@ export const FinancialPage = () => {
   if (historyQuery.isLoading) return <Loading />;
 
   return (
-    <section>
-      <div className="border-b border-gray-300 py-2">
-        <h2 className="text-3xl font-medium">Análisis financiero</h2>
-      </div>
+    <section className="space-y-6">
+      <PageHeader title="Análisis financiero" />
 
-      <div className="flex justify-end mt-4">
-        <AnalyticsSelect
-          period={period}
-          onPeriodChange={setPeriod}
-          mode={mode}
-          onModeChange={setMode}
-          month={month}
-          year={year}
-          onMonthChange={setMonth}
-          onYearChange={setYear}
-          onRangeChange={setRange}
-        />
-      </div>
+      <AnalyticsSelect
+        period={period}
+        onPeriodChange={setPeriod}
+        mode={mode}
+        onModeChange={setMode}
+        month={month}
+        year={year}
+        onMonthChange={setMonth}
+        onYearChange={setYear}
+        onRangeChange={setRange}
+      />
 
-      <div className="mt-4 grid grid-cols-1 md:grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
         <Stat
           title="Inversión total"
           data={formatCurrency(totalInvestment)}
@@ -73,62 +78,63 @@ export const FinancialPage = () => {
         />
       </div>
 
-      <div className="mt-4 flex flex-col md:flex-row gap-3">
-        <div className="max-w-md w-full">
-          <TextInput
-            sizing="md"
-            type="search"
-            icon={BiSearch}
-            placeholder="Buscar producto..."
-            onChange={(e) => setSearch(e.target.value)}
-          />
-        </div>
+      <div className="max-w-xl">
+        <TextInput
+          type="search"
+          placeholder="Buscar producto..."
+          icon={<BiSearch />}
+          aria-label="Buscar productos"
+          onChange={(e) => setSearch(e.target.value)}
+        />
       </div>
 
-      <div className="mt-4 overflow-x-auto">
+      <div>
         {filteredProducts.length === 0 ? (
-          <p className="text-center text-gray-500 dark:text-gray-400 py-10">
-            No hay datos financieros para mostrar
-          </p>
+          <div className="rounded-lg border border-dashed border-gray-200 bg-white dark:border-gray-700 dark:bg-gray-800">
+            <EmptyState
+              icon={<MdAttachMoney size={26} />}
+              title="No hay datos financieros"
+              description="Registra ventas para ver la rentabilidad de tus productos."
+            />
+          </div>
         ) : (
-          <Table striped>
+          <DataTable>
             <TableHead>
-              <TableRow className="bg-gray-100 dark:bg-gray-900">
-                <TableHeadCell className="dark:text-gray-100">Producto</TableHeadCell>
-                <TableHeadCell className="dark:text-gray-100">Costo unit.</TableHeadCell>
-                <TableHeadCell className="dark:text-gray-100">Precio venta</TableHeadCell>
-                <TableHeadCell className="dark:text-gray-100">Unidades</TableHeadCell>
-                <TableHeadCell className="dark:text-gray-100">Inversión</TableHeadCell>
-                <TableHeadCell className="dark:text-gray-100">Ingresos</TableHeadCell>
-                <TableHeadCell className="dark:text-gray-100">Ganancia</TableHeadCell>
+              <TableRow>
+                <TableHeadCell>Producto</TableHeadCell>
+                <TableHeadCell className="hidden sm:table-cell">
+                  Costo unit.
+                </TableHeadCell>
+                <TableHeadCell>Precio venta</TableHeadCell>
+                <TableHeadCell>Unidades</TableHeadCell>
+                <TableHeadCell className="hidden lg:table-cell">
+                  Inversión
+                </TableHeadCell>
+                <TableHeadCell>Ingresos</TableHeadCell>
+                <TableHeadCell>Ganancia</TableHeadCell>
               </TableRow>
             </TableHead>
-            <TableBody className="divide-y">
+
+            <TableBody>
               {filteredProducts.map((p) => (
-                <TableRow key={p.id} className="bg-white dark:bg-gray-800">
-                  <TableCell className="whitespace-nowrap font-medium text-gray-900 dark:text-gray-100">
+                <TableRow key={p.id}>
+                  <TableCell className="whitespace-nowrap font-semibold text-gray-900 dark:text-gray-100">
                     {p.product_name}
                   </TableCell>
-                  <TableCell className="dark:text-gray-300">
+                  <TableCell className="hidden sm:table-cell">
                     {formatCurrency(p.cost)}
                   </TableCell>
-                  <TableCell className="dark:text-gray-300">
-                    {formatCurrency(p.price)}
-                  </TableCell>
-                  <TableCell className="dark:text-gray-300">
-                    {p.units}
-                  </TableCell>
-                  <TableCell className="dark:text-gray-300">
+                  <TableCell>{formatCurrency(p.price)}</TableCell>
+                  <TableCell>{p.units}</TableCell>
+                  <TableCell className="hidden lg:table-cell">
                     {formatCurrency(p.totalCost)}
                   </TableCell>
-                  <TableCell className="dark:text-gray-300">
-                    {formatCurrency(p.totalRevenue)}
-                  </TableCell>
+                  <TableCell>{formatCurrency(p.totalRevenue)}</TableCell>
                   <TableCell
-                    className={`font-medium ${
+                    className={`font-semibold ${
                       p.profit >= 0
-                        ? "text-green-600 dark:text-green-400"
-                        : "text-red-600 dark:text-red-400"
+                        ? "text-emerald-600 dark:text-emerald-300"
+                        : "text-rose-600 dark:text-rose-300"
                     }`}
                   >
                     {formatCurrency(p.profit)}
@@ -136,7 +142,7 @@ export const FinancialPage = () => {
                 </TableRow>
               ))}
             </TableBody>
-          </Table>
+          </DataTable>
         )}
       </div>
     </section>

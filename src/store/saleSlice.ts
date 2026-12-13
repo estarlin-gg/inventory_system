@@ -1,6 +1,7 @@
 import { StateCreator } from "zustand";
 import { Sale, SalesProduct } from "../models/sale";
 import { ProductState, useProductSlice } from "./productSlice";
+import { getEffectiveUnitPrice } from "../helpers/productPricing";
 
 export interface SaleState {
   isShoppingListopen: boolean;
@@ -19,6 +20,7 @@ export interface SaleState {
   addShoppinList: (p: SalesProduct) => void;
   removeProduct: (id: number) => void;
   decreaseQuantity: (id: number) => void;
+  clearShoppingList: () => void;
   handleCustomer: (c: string) => void;
 }
 
@@ -89,9 +91,19 @@ export const useSaleSlice: StateCreator<SaleState & ProductState> = (
           : p
       );
     } else {
+      // `price` pasa a ser el precio unitario realmente cobrado (con el
+      // descuento aplicado) y `final_price` el total de la línea. Así el
+      // descuento que muestra la tarjeta es el que se cobra en la venta.
+      const unitPrice = getEffectiveUnitPrice(pr);
       newList = [
-        ...get().shoppingList,
-        { ...pr, quantity: 1, final_price: pr.price },
+        ...currentList,
+        {
+          ...pr,
+          price: unitPrice,
+          discount: 0,
+          quantity: 1,
+          final_price: unitPrice,
+        },
       ];
     }
 
@@ -149,6 +161,18 @@ export const useSaleSlice: StateCreator<SaleState & ProductState> = (
       },
     });
   },
+
+  clearShoppingList: () => {
+    set({
+      shoppingList: [],
+      saleDetail: {
+        ...get().saleDetail,
+        sale_products: [],
+        total_pay: 0,
+      },
+    });
+  },
+
   resetSaleDetail: () => {
     set(() => ({
       saleDetail: {

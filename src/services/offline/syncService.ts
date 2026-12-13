@@ -7,11 +7,14 @@ import { queryClient } from "../../queries/queryClient";
 
 type SyncListener = (syncing: boolean, pending: number) => void;
 
+const MAX_RETRY_DELAY = 60_000;
+
 class SyncService {
   private listeners: SyncListener[] = [];
   private _isSyncing = false;
   private _pendingCount = 0;
   private unsubscribeNetwork: (() => void) | null = null;
+  private retryTimer: ReturnType<typeof setTimeout> | null = null;
 
   get isSyncing() {
     return this._isSyncing;
@@ -23,7 +26,7 @@ class SyncService {
   start() {
     this.unsubscribeNetwork = networkService.onStatusChange((online) => {
       if (online) {
-        setTimeout(() => this.syncAll(), 500);
+        this.syncAll();
       }
     });
     this.updatePendingCount();
@@ -34,6 +37,11 @@ class SyncService {
 
   stop() {
     this.unsubscribeNetwork?.();
+    this.unsubscribeNetwork = null;
+    if (this.retryTimer) {
+      clearTimeout(this.retryTimer);
+      this.retryTimer = null;
+    }
   }
 
   onSyncChange(fn: SyncListener): () => void {
@@ -53,11 +61,33 @@ class SyncService {
     this.notify();
   }
 
+  /**
+   * Reintenta con backoff exponencial. Un error en una entrada ya no detiene
+   * la cola: las demás se procesan y la fallida se reintenta más tarde.
+   */
+  private scheduleRetry(attempts: number) {
+    if (!networkService.isOnline) return;
+    if (this.retryTimer) clearTimeout(this.retryTimer);
+
+    const delay = Math.min(
+      MAX_RETRY_DELAY,
+      2_000 * 2 ** Math.min(Math.max(attempts - 1, 0), 5)
+    );
+
+    this.retryTimer = setTimeout(() => {
+      this.retryTimer = null;
+      this.syncAll();
+    }, delay);
+  }
+
   async syncAll() {
     if (this._isSyncing || !networkService.isOnline) return;
 
     this._isSyncing = true;
     this.notify();
+
+    let failed = 0;
+    let maxAttempts = 0;
 
     try {
       const pending = await offlineService.sync.getPending();
@@ -66,28 +96,45 @@ class SyncService {
         try {
           await this.processEntry(entry);
           await offlineService.sync.markSynced(entry.id);
-          this._pendingCount = Math.max(0, this._pendingCount - 1);
-          this.notify();
         } catch (err) {
+          failed += 1;
+          maxAttempts = Math.max(maxAttempts, (entry.attempts ?? 0) + 1);
+          await offlineService.sync.markFailed(entry.id, err);
           console.error(`Sync failed for entry ${entry.id}:`, err);
-          break;
+          // No se hace `break`: una entrada inválida no debe bloquear el
+          // resto de la cola para siempre.
         }
       }
 
-      await this.refreshFromServer();
       await offlineService.sync.clearSynced();
-      this._pendingCount = 0;
-      this.notify();
 
-      await queryClient.invalidateQueries({ queryKey: ["products"] });
-      await queryClient.invalidateQueries({ queryKey: ["sales"] });
-      await queryClient.invalidateQueries({ queryKey: ["history"] });
-      await queryClient.invalidateQueries({ queryKey: ["suppliers"] });
+      // Solo se refresca la copia local si TODO se sincronizó. Si hubo
+      // errores, refrescar borraría los cambios locales aún pendientes.
+      if (failed === 0) {
+        await this.refreshFromServer();
+        await queryClient.invalidateQueries({ queryKey: ["products"] });
+        await queryClient.invalidateQueries({ queryKey: ["sales"] });
+        await queryClient.invalidateQueries({ queryKey: ["history"] });
+        await queryClient.invalidateQueries({ queryKey: ["suppliers"] });
+        await queryClient.invalidateQueries({ queryKey: ["supplierProducts"] });
+        await queryClient.invalidateQueries({ queryKey: ["productSupplierPairs"] });
+        await queryClient.invalidateQueries({ queryKey: ["investments"] });
+      }
     } catch (err) {
+      failed += 1;
       console.error("Sync error:", err);
     } finally {
+      try {
+        this._pendingCount = (await offlineService.sync.getPending()).length;
+      } catch (err) {
+        console.error("No se pudo leer la cola de sincronización:", err);
+      }
       this._isSyncing = false;
       this.notify();
+
+      if (failed > 0) {
+        this.scheduleRetry(maxAttempts);
+      }
     }
   }
 
@@ -137,6 +184,9 @@ class SyncService {
           await supplierService.deleteSupplier(recordId);
         }
         break;
+
+      default:
+        throw new Error(`Entrada de sincronización no soportada: ${table}`);
     }
   }
 

@@ -1,22 +1,27 @@
-import { Button, HelperText, Label, TextInput } from "flowbite-react";
+import { useState } from "react";
 import { useForm } from "react-hook-form";
+import { Link } from "react-router-dom";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { BiEnvelope, BiHide, BiLockAlt, BiShow } from "react-icons/bi";
 import { LoginCredentials, loginCredentialsSchema } from "../models/auth";
 import { useAuth } from "../hooks/useAuth";
-import { zodResolver } from "@hookform/resolvers/zod";
-import { Link } from "react-router-dom";
+import { AuthLayout } from "../components/auth/AuthLayout";
+import { Button } from "../components/ui/Button";
+import { TextInput } from "../components/ui/FormControls";
 
 export const LoginPage = () => {
+  const [showPassword, setShowPassword] = useState(false);
   const {
     register,
     handleSubmit,
-    formState: { errors },
+    formState: { errors, isSubmitting },
   } = useForm<LoginCredentials>({
     resolver: zodResolver(loginCredentialsSchema),
   });
 
   const { login } = useAuth();
 
-  const OnSubmit = async (data: LoginCredentials) => {
+  const onSubmit = async (data: LoginCredentials) => {
     try {
       await login(data);
     } catch (error) {
@@ -25,79 +30,65 @@ export const LoginPage = () => {
   };
 
   return (
-    <section className="w-screen h-screen flex justify-center items-center  p-2  text-black  dark:bg-gray-900 dark:text-gray-100">
-      <div className="w-sm  flex flex-col gap-8 border-[0.5px] border-gray-200  dark:border-gray-800 rounded-xl p-4 md:w-md lg:p-8  shadow-xl dark:bg-gray-800">
-        <h2 className="text-3xl lg:text-4xl text-center font-semibold text-gray-800 dark:text-white">
-          Iniciar sesión
-        </h2>
-
-        <form
-          onSubmit={handleSubmit(OnSubmit)}
-          className="flex  flex-col gap-4"
-        >
-          <div>
-            <div className="mb-2 block">
-              <Label
-                htmlFor="email1"
-                className="text-black  dark:text-gray-200"
-              >
-                Correo electrónico
-              </Label>
-            </div>
-            <TextInput
-              id="email1"
-              type="email"
-              color={errors.email ? "failure" : "gray"}
-              placeholder="example@example.com"
-              {...register("email")}
-            />
-            <HelperText>
-              {errors.email && (
-                <span className="text-red-400">{errors.email.message}</span>
-              )}
-            </HelperText>
-          </div>
-
-          <div>
-            <div className="mb-2 block">
-              <Label htmlFor="password1" className="dark:text-gray-200">
-                Contraseña
-              </Label>
-            </div>
-            <TextInput
-              id="password1"
-              type="password"
-              placeholder="******"
-              color={errors.password ? "failure" : "gray"}
-              {...register("password")}
-            />
-            <HelperText>
-              {errors.password && (
-                <span className="text-red-400">{errors.password.message}</span>
-              )}
-            </HelperText>
-          </div>
-
-          <div className="text-sm text-gray-300">
-            <span className=" text-black dark:text-gray-200">
-              ¿No tienes cuenta?{" "}
-              <Link to={"/register"}>
-                <span className="text-blue-600 hover:text-blue-300 font-medium">
-                  Regístrate
-                </span>
-              </Link>
-            </span>
-          </div>
-
-          <Button
-            type="submit"
-            color="blue"
-            className="bg-blue-600 hover:bg-blue-700 focus:ring-4 focus:ring-blue-800 cursor-pointer"
+    <AuthLayout
+      title="Bienvenido de nuevo"
+      footer={
+        <p>
+          ¿No tienes una cuenta?{" "}
+          <Link
+            to="/register"
+            className="font-semibold text-blue-600 hover:text-blue-700 dark:text-blue-300 dark:hover:text-blue-200"
           >
-            Iniciar sesión
-          </Button>
-        </form>
-      </div>
-    </section>
+            Regístrate
+          </Link>
+        </p>
+      }
+    >
+      <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
+        <TextInput
+          id="email1"
+          type="email"
+          label="Correo electrónico"
+          placeholder="tu@correo.com"
+          icon={<BiEnvelope />}
+          autoComplete="email"
+          error={errors.email?.message}
+          {...register("email")}
+        />
+
+        <TextInput
+          id="password1"
+          type={showPassword ? "text" : "password"}
+          label="Contraseña"
+          placeholder="Tu contraseña"
+          icon={<BiLockAlt />}
+          autoComplete="current-password"
+          error={errors.password?.message}
+          trailing={
+            <button
+              type="button"
+              onClick={() => setShowPassword((value) => !value)}
+              aria-label={
+                showPassword ? "Ocultar contraseña" : "Mostrar contraseña"
+              }
+              className="grid h-7 w-7 place-items-center rounded-lg text-gray-400 transition hover:bg-gray-100 hover:text-gray-600 dark:hover:bg-gray-700 dark:hover:text-gray-200"
+            >
+              {showPassword ? <BiHide size={18} /> : <BiShow size={18} />}
+            </button>
+          }
+          {...register("password")}
+        />
+
+        <Button
+          type="submit"
+          size="lg"
+          fullWidth
+          loading={isSubmitting}
+          className="mt-2"
+        >
+          Iniciar sesión
+        </Button>
+      </form>
+    </AuthLayout>
   );
 };

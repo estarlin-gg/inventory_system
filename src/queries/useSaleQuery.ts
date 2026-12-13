@@ -1,7 +1,7 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useStore } from "../store/store";
 import { useEffect } from "react";
-import { offlineService } from "../services/offline";
+import { networkService, offlineService } from "../services/offline";
 import { saleService } from "../services/saleService";
 import { Sale } from "../models/sale";
 import { queryClient } from "./queryClient";
@@ -48,6 +48,10 @@ export const useSaleQuery = () => {
       await queryClient.invalidateQueries({ queryKey: ["sales"] });
       await queryClient.invalidateQueries({ queryKey: ["products"] });
       await queryClient.invalidateQueries({ queryKey: ["history"] });
+      if (networkService.isOnline) {
+        await queryClient.invalidateQueries({ queryKey: ["supplierProducts"] });
+        await queryClient.invalidateQueries({ queryKey: ["productSupplierPairs"] });
+      }
     },
   });
 

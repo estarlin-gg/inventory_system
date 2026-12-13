@@ -1,14 +1,7 @@
-import {
-  ArrowLeftIcon,
-  Button,
-  HelperText,
-  Label,
-  Textarea,
-  TextInput,
-} from "flowbite-react";
 import { useForm } from "react-hook-form";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { zodResolver } from "@hookform/resolvers/zod";
+import { HiOutlineArrowLeft } from "react-icons/hi";
 import {
   SupplierCreate,
   supplierCreateSchema,
@@ -17,6 +10,9 @@ import { useSupplierActions } from "../../actions/supplier-actions";
 import { useSupplierQuery } from "../../queries/useSupplierQuery";
 import { useEffect } from "react";
 import { Loading } from "../ui/Loading";
+import { PageHeader } from "../ui/PageHeader";
+import { Button } from "../ui/Button";
+import { TextArea, TextInput } from "../ui/FormControls";
 
 export const SupplierForm = () => {
   const { id } = useParams<{ id: string }>();
@@ -29,7 +25,7 @@ export const SupplierForm = () => {
     handleSubmit,
     register,
     reset,
-    formState: { errors },
+    formState: { errors, isSubmitting },
   } = useForm<SupplierCreate>({
     resolver: zodResolver(supplierCreateSchema),
   });
@@ -61,61 +57,65 @@ export const SupplierForm = () => {
   };
 
   return (
-    <section className="w-full">
-      <Link to="../">
-        <ArrowLeftIcon className="text-3xl" />
+    <section className="space-y-6">
+      <Link
+        to="../"
+        className="inline-flex items-center gap-2 text-sm font-medium text-gray-500 transition hover:text-blue-600 dark:text-gray-400 dark:hover:text-blue-300"
+      >
+        <HiOutlineArrowLeft size={18} />
+        Volver a proveedores
       </Link>
-      <div className="flex items-center gap-3 mb-4 mt-4 border-b py-1">
-        <h2 className="text-3xl font-semibold">
-          {isEdit ? "Editar proveedor" : "Crear proveedor"}
-        </h2>
-      </div>
+
+      <PageHeader title={isEdit ? "Editar proveedor" : "Crear proveedor"} />
 
       <form
         onSubmit={handleSubmit(onSubmit)}
-        className="grid lg:grid-cols-2 gap-4 mt-4"
+        className="rounded-lg border border-gray-200 bg-white p-5 shadow-sm sm:p-6 dark:border-gray-700 dark:bg-gray-800"
       >
-        <div>
-          <Label className="text-lg">Nombre:</Label>
+        <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
           <TextInput
-            color={errors.name ? "failure" : "gray"}
+            label="Nombre"
             placeholder="Nombre del proveedor"
+            required
+            error={errors.name?.message}
             {...register("name")}
           />
-          <HelperText>
-            {errors.name && <span>{errors.name.message}</span>}
-          </HelperText>
-        </div>
-        <div>
-          <Label className="text-lg">Teléfono:</Label>
+
           <TextInput
+            label="Teléfono"
             placeholder="Número de teléfono"
+            error={errors.phone?.message}
             {...register("phone")}
           />
-        </div>
-        <div>
-          <Label className="text-lg">Email:</Label>
+
           <TextInput
+            label="Email"
             type="email"
-            color={errors.email ? "failure" : "gray"}
             placeholder="correo@ejemplo.com"
+            error={errors.email?.message}
             {...register("email")}
           />
-          <HelperText>
-            {errors.email && <span>{errors.email.message}</span>}
-          </HelperText>
-        </div>
-        <div className="lg:col-span-2">
-          <Label className="text-lg">Dirección:</Label>
-          <Textarea
-            className="h-32"
+
+          <TextArea
+            label="Dirección"
             placeholder="Dirección del proveedor"
+            containerClassName="lg:col-span-2"
+            error={errors.address?.message}
             {...register("address")}
           />
         </div>
-        <div>
-          <Button type="submit" className="w-full lg:w-2xs">
-            {isEdit ? "Actualizar" : "Crear"}
+
+        <div className="mt-6 flex flex-col-reverse gap-3 border-t border-gray-200 pt-5 sm:flex-row sm:justify-end dark:border-gray-700">
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => navigate(-1)}
+            disabled={isSubmitting}
+          >
+            Cancelar
+          </Button>
+          <Button type="submit" loading={isSubmitting}>
+            {isEdit ? "Guardar cambios" : "Crear proveedor"}
           </Button>
         </div>
       </form>

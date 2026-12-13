@@ -1,4 +1,3 @@
-import { Badge, Button, Card } from "flowbite-react";
 import { FaCartArrowDown, FaEdit, FaEraser, FaEye } from "react-icons/fa";
 import { useNavigate } from "react-router-dom";
 import Swal from "sweetalert2";
@@ -7,118 +6,150 @@ import { useStore } from "../../store/store";
 import { SalesProduct } from "../../models/sale";
 import { Product } from "../../models/product";
 import { useProductActions } from "../../actions/product-actions";
+import { formatCurrency } from "../../helpers/formatCurrency";
+import { getEffectiveUnitPrice } from "../../helpers/productPricing";
+import { Button } from "../ui/Button";
 
 interface ProductCardProps {
   product: Product | SalesProduct;
   type: "sale" | "edit";
 }
 
+const getStockTone = (stock: number) => {
+  if (stock <= 0) {
+    return "bg-rose-50 text-rose-600 dark:bg-rose-500/15 dark:text-rose-300";
+  }
+  if (stock <= 5) {
+    return "bg-amber-50 text-amber-600 dark:bg-amber-500/15 dark:text-amber-300";
+  }
+  return "bg-emerald-50 text-emerald-600 dark:bg-emerald-500/15 dark:text-emerald-300";
+};
+
 export const ProductCard = ({ product, type }: ProductCardProps) => {
   const addShopList = useStore((s) => s.addShoppinList);
-  const setSelectedProduct = useStore((s) => s.setSelectedProduct);
   const { handleDeleteProduct } = useProductActions();
   const navigate = useNavigate();
 
+  const initial = product.product_name.trim().charAt(0).toUpperCase() || "P";
+  const unitPrice = getEffectiveUnitPrice(product);
+  const hasDiscount = (product.discount ?? 0) > 0;
+  const stockTone = getStockTone(product.stock);
+
+  const handleView = () => {
+    Swal.fire({
+      title: product.product_name,
+      html: `
+        <div style="text-align:left;font-size:14px;line-height:1.6">
+          <p><strong>Precio:</strong> ${formatCurrency(unitPrice)}</p>
+          <p><strong>Stock:</strong> ${product.stock} unidades</p>
+          <p><strong>Descripción:</strong> ${product.description || "Sin descripción"}</p>
+        </div>
+      `,
+      icon: "info",
+      confirmButtonText: "Cerrar",
+    });
+  };
+
   return (
-    <Card
-      className="bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700
-                 text-gray-900 dark:text-gray-100 transition-colors duration-300"
-    >
-      <div className="flex justify-between items-center gap-2">
-        <h5 className="text-lg font-bold tracking-tight">
-          {product.product_name}
-        </h5>
-        {(product.discount ?? 0) > 0 && (
-          <Badge color="green" size="sm">-{product.discount}%</Badge>
-        )}
+    <article className="flex h-full flex-col rounded-lg border border-gray-200 bg-white p-4 shadow-sm transition hover:border-gray-300 dark:border-gray-700 dark:bg-gray-800 dark:hover:border-gray-600">
+      <div className="flex items-start gap-3">
+        <div className="grid h-11 w-11 shrink-0 place-items-center rounded-lg bg-blue-600 text-base font-bold text-white">
+          {initial}
+        </div>
+
+        <div className="min-w-0 flex-1">
+          <div className="flex items-start justify-between gap-2">
+            <h3 className="line-clamp-2 text-base font-bold leading-snug text-gray-900 dark:text-white">
+              {product.product_name}
+            </h3>
+            {hasDiscount && (
+              <span className="shrink-0 rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-bold text-emerald-600 dark:bg-emerald-500/15 dark:text-emerald-300">
+                -{product.discount}%
+              </span>
+            )}
+          </div>
+
+          <span
+            className={`mt-1.5 inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[11px] font-semibold ${stockTone}`}
+          >
+            <span className="h-1.5 w-1.5 rounded-full bg-current" />
+            {product.stock > 0
+              ? `${product.stock} disponibles`
+              : "Sin stock"}
+          </span>
+        </div>
       </div>
 
       {product.description && (
-        <p className="text-sm text-gray-500 dark:text-gray-400 mt-1 line-clamp-2">
+        <p className="mt-3 line-clamp-2 text-sm text-gray-500 dark:text-gray-400">
           {product.description}
         </p>
       )}
 
-      <div className="flex items-baseline gap-2">
-        <p className="text-lg font-semibold text-gray-900 dark:text-gray-100">
-          RD$
-          {product.final_price.toLocaleString("es-DO", {
-            minimumFractionDigits: 2,
-          })}
+      <div className="mt-4 flex flex-wrap items-baseline gap-2 border-t border-gray-200 pt-4 dark:border-gray-700">
+        <p className="text-xl font-bold tracking-tight text-gray-900 dark:text-white">
+          {formatCurrency(unitPrice)}
         </p>
-        {(product.discount ?? 0) > 0 && (
-          <p className="text-sm text-gray-500 dark:text-gray-400 line-through">
-            RD$
-            {product.price.toLocaleString("es-DO", {
-              minimumFractionDigits: 2,
-            })}
+        {hasDiscount && (
+          <p className="text-sm font-medium text-gray-400 line-through dark:text-gray-500">
+            {formatCurrency(product.price)}
           </p>
         )}
       </div>
 
-      <p
-        className={`text-sm ${
-          product.stock > 0
-            ? "text-gray-500 dark:text-gray-400"
-            : "text-red-600 dark:text-red-400"
-        }`}
-      >
-        Disponibles: {product.stock}
-      </p>
-
       {type === "sale" ? (
-        <div className="flex gap-4 mt-auto">
+        <div className="mt-4 flex gap-2">
           <Button
-            color="green"
-            className="w-full"
+            variant="success"
+            className="flex-1"
             disabled={product.stock <= 0}
-            onClick={() => {
-              addShopList({ ...product, quantity: 1 });
-            }}
+            onClick={() => addShopList({ ...product, quantity: 1 })}
           >
-            <FaCartArrowDown size={20} className="mr-2" />
+            <FaCartArrowDown size={16} />
             {product.stock <= 0 ? "Sin stock" : "Agregar"}
           </Button>
-          <Button color="blue" className="w-full">
-            <FaEye size={20} className="mr-2" />
-            Ver
+          <Button
+            variant="outline"
+            onClick={handleView}
+            aria-label="Ver detalles del producto"
+          >
+            <FaEye size={16} />
           </Button>
         </div>
       ) : (
-        <div className="flex gap-4 mt-auto">
+        <div className="mt-4 flex gap-2">
           <Button
-            onClick={() => {
-              setSelectedProduct(product);
-              navigate(`${product.product_id}`);
-            }}
-            color="yellow"
-            className="w-full"
+            variant="warning"
+            className="flex-1"
+            onClick={() => navigate(`${product.product_id}/edit`)}
           >
-            <FaEdit size={20} className="mr-2" />
+            <FaEdit size={15} />
             Editar
           </Button>
           <Button
+            variant="danger"
             onClick={() => {
               Swal.fire({
-                title: "Estas seguro de borrar este producto?",
+                title: "¿Eliminar este producto?",
+                text: "Esta acción no se puede deshacer.",
                 icon: "warning",
                 showCancelButton: true,
-                confirmButtonText: "Si!",
-                denyButtonText: `No`,
+                confirmButtonColor: "#f43f5e",
+                cancelButtonColor: "#64748b",
+                confirmButtonText: "Sí, eliminar",
+                cancelButtonText: "Cancelar",
               }).then((result) => {
                 if (result.isConfirmed) {
                   handleDeleteProduct(product.product_id);
                 }
               });
             }}
-            color="red"
-            className="w-full"
+            aria-label="Eliminar producto"
           >
-            <FaEraser size={20} className="mr-2" />
-            Eliminar
+            <FaEraser size={15} />
           </Button>
         </div>
       )}
-    </Card>
+    </article>
   );
 };

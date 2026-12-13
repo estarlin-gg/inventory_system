@@ -8,15 +8,20 @@ import {
   ResponsiveContainer,
 } from "recharts";
 import { formatCurrency } from "../../helpers/formatCurrency";
+import { useAppTheme } from "../../context/AppThemeContext";
 
 interface BarProps {
   data: { name: string; total: number }[];
 }
 
 export default function AnalyticsBarChart({ data }: BarProps) {
+  const { isDark } = useAppTheme();
+  const axisColor = isDark ? "#64748b" : "#94a3b8";
+  const gridColor = isDark ? "#1e293b" : "#e2e8f0";
+
   return (
-    <div style={{ width: "100%", height: 400 }}>
-      <ResponsiveContainer>
+    <div className="h-full w-full">
+      <ResponsiveContainer width="100%" height="100%">
         <BarChart
           data={data}
           margin={{
@@ -26,14 +31,37 @@ export default function AnalyticsBarChart({ data }: BarProps) {
             bottom: 5,
           }}
         >
-          <CartesianGrid strokeDasharray="3 3" />
-          <XAxis dataKey="name" />
-          <YAxis />
-          <Tooltip
-            formatter={(value) => `${formatCurrency(+value)}`}
-            labelStyle={{ color: "#333" }}
+          <CartesianGrid
+            strokeDasharray="4 4"
+            stroke={gridColor}
+            vertical={false}
           />
-          <Bar dataKey="total" fill="#276C4F" radius={[6, 6, 0, 0]} />
+          <XAxis
+            dataKey="name"
+            tick={{ fill: axisColor, fontSize: 11 }}
+            axisLine={false}
+            tickLine={false}
+            dy={8}
+          />
+          <YAxis
+            tick={{ fill: axisColor, fontSize: 11 }}
+            axisLine={false}
+            tickLine={false}
+            width={70}
+            tickFormatter={(value) => formatCurrency(Number(value))}
+          />
+          <Tooltip
+            cursor={{ fill: isDark ? "rgba(255,255,255,0.04)" : "#f1f5f9" }}
+            contentStyle={{
+              background: isDark ? "#1f2937" : "#ffffff",
+              border: `1px solid ${gridColor}`,
+              borderRadius: 8,
+              fontSize: 12,
+              color: isDark ? "#e5e7eb" : "#111827",
+            }}
+            formatter={(value) => [formatCurrency(Number(value)), "Ingresos"]}
+          />
+          <Bar dataKey="total" fill="#2563eb" radius={[6, 6, 0, 0]} />
         </BarChart>
       </ResponsiveContainer>
     </div>

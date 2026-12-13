@@ -10,6 +10,7 @@ import {
   isSameMonth,
   isSameYear,
 } from "date-fns";
+import { allocateIntegerQuantity } from "../helpers/stockAllocation";
 
 export interface SupplierAnalytics {
   supplier_id: number;
@@ -45,10 +46,17 @@ export const useSupplierAnalytics = (
   const pairs = useMemo(() => pairsQuery.data ?? [], [pairsQuery.data]);
 
   const productToSuppliers = useMemo(() => {
-    const map = new Map<number, Set<number>>();
+    const map = new Map<
+      number,
+      { supplier_id: number; stock: number }[]
+    >();
     pairs.forEach((p) => {
-      if (!map.has(p.product_id)) map.set(p.product_id, new Set());
-      map.get(p.product_id)!.add(p.supplier_id);
+      const links = map.get(p.product_id) ?? [];
+      links.push({
+        supplier_id: p.supplier_id,
+        stock: Math.max(0, Number(p.stock) || 0),
+      });
+      map.set(p.product_id, links);
     });
     return map;
   }, [pairs]);
@@ -114,10 +122,8 @@ export const useSupplierAnalytics = (
   }, [mode, period, sales, options, today]);
 
   const supplierAnalytics: SupplierAnalytics[] = useMemo(() => {
-    const productMap = new Map<number, { cost: number; discount: number; stock: number }>();
-    products.forEach((p) =>
-      productMap.set(p.product_id, { cost: p.cost, discount: p.discount ?? 0, stock: p.stock })
-    );
+    const productCostMap = new Map<number, number>();
+    products.forEach((p) => productCostMap.set(p.product_id, p.cost ?? 0));
 
     const supplierNameMap = new Map<number, string>();
     suppliers.forEach((s) => supplierNameMap.set(s.supplier_id, s.name));
@@ -134,57 +140,68 @@ export const useSupplierAnalytics = (
       }
     > = {};
 
-    products.forEach((p) => {
-      const supplierIds = productToSuppliers.get(p.product_id);
-      if (supplierIds) {
-        supplierIds.forEach((sid) => {
-          if (!map[sid]) {
-            map[sid] = {
-              totalInvestment: 0,
-              totalRevenue: 0,
-              productsSet: new Set(),
-              totalUnits: 0,
-              inventoryInvestment: 0,
-              totalStock: 0,
-            };
-          }
-          map[sid].inventoryInvestment += p.cost * p.stock;
-          map[sid].totalStock += p.stock;
-          map[sid].productsSet.add(p.product_id);
-        });
+    const ensureSupplier = (supplierId: number) => {
+      if (!map[supplierId]) {
+        map[supplierId] = {
+          totalInvestment: 0,
+          totalRevenue: 0,
+          productsSet: new Set(),
+          totalUnits: 0,
+          inventoryInvestment: 0,
+          totalStock: 0,
+        };
       }
+      return map[supplierId];
+    };
+
+    // El stock del producto se reparte entre sus proveedores según el stock
+    // de cada vínculo. Antes se sumaba el stock completo a cada proveedor y
+    // con varios proveedores el inventario se multiplicaba.
+    products.forEach((p) => {
+      const links = productToSuppliers.get(p.product_id);
+      if (!links || links.length === 0) return;
+
+      const stockedShares = allocateIntegerQuantity(
+        p.stock,
+        links.map((link) => link.stock)
+      );
+
+      links.forEach((link, index) => {
+        const entry = ensureSupplier(link.supplier_id);
+        const stock = stockedShares[index] ?? 0;
+        entry.inventoryInvestment += (p.cost ?? 0) * stock;
+        entry.totalStock += stock;
+        entry.productsSet.add(p.product_id);
+      });
     });
 
+    // Las ventas también se reparten: cada unidad vendida se atribuye a un
+    // solo proveedor, nunca a todos a la vez.
     filteredSales.forEach((sale) => {
       sale.sale_products.forEach((sp) => {
-        const supplierIds = productToSuppliers.get(sp.product_id);
-        if (supplierIds) {
-          const prod = productMap.get(sp.product_id);
-          supplierIds.forEach((supplierId) => {
-            if (!map[supplierId]) {
-              map[supplierId] = {
-                totalInvestment: 0,
-                totalRevenue: 0,
-                productsSet: new Set(),
-                totalUnits: 0,
-                inventoryInvestment: 0,
-                totalStock: 0,
-              };
-            }
-            const entry = map[supplierId];
-            const saleCost = sp.cost ?? 0;
-            const currentCost = prod?.cost ?? 0;
-            const effectiveCost = saleCost > 0 ? saleCost : currentCost;
-            const discountPct = prod?.discount ?? 0;
-            const effectivePrice = discountPct > 0
-              ? sp.price - sp.price * (discountPct / 100)
-              : sp.price;
-            entry.totalInvestment += effectiveCost * sp.quantity;
-            entry.totalRevenue += effectivePrice * sp.quantity;
-            entry.productsSet.add(sp.product_id);
-            entry.totalUnits += sp.quantity;
-          });
-        }
+        const links = productToSuppliers.get(sp.product_id);
+        if (!links || links.length === 0) return;
+
+        const soldShares = allocateIntegerQuantity(
+          sp.quantity,
+          links.map((link) => link.stock)
+        );
+
+        const saleCost = Number(sp.cost ?? 0);
+        const currentCost = productCostMap.get(sp.product_id) ?? 0;
+        const effectiveCost = saleCost > 0 ? saleCost : currentCost;
+        const unitRevenue = Number(sp.price) || 0;
+
+        links.forEach((link, index) => {
+          const quantity = soldShares[index] ?? 0;
+          if (quantity <= 0) return;
+
+          const entry = ensureSupplier(link.supplier_id);
+          entry.totalInvestment += effectiveCost * quantity;
+          entry.totalRevenue += unitRevenue * quantity;
+          entry.productsSet.add(sp.product_id);
+          entry.totalUnits += quantity;
+        });
       });
     });
 

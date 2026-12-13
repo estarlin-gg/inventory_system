@@ -46,6 +46,9 @@ const routeElements = [
                 children: [
                   { index: true, element: <InventoryPage /> },
                   { path: "create", element: <ProductForm /> },
+                  // `:id/edit` es la ruta explícita de edición. `:id` se
+                  // mantiene para enlaces directos antiguos.
+                  { path: ":id/edit", element: <ProductForm /> },
                   { path: ":id", element: <ProductForm /> },
                 ],
               },

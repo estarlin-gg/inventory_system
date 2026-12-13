@@ -122,13 +122,11 @@ export const useFinancialAnalytics = (
         const currentCost = productMap.get(p.product_id)?.cost ?? 0;
         const effectiveCost = saleCost > 0 ? saleCost : currentCost;
 
-        const discountPct = entry.discount;
-        const effectivePrice = discountPct > 0
-          ? p.price - p.price * (discountPct / 100)
-          : p.price;
-
+        // `sale_products.price` ya es el precio unitario cobrado (el
+        // descuento se aplicó al agregar el producto a la venta). Volver a
+        // descontarlo aquí restaba el descuento dos veces.
         entry.units += p.quantity;
-        entry.totalRevenue += p.quantity * effectivePrice;
+        entry.totalRevenue += p.quantity * p.price;
         entry.totalCost += p.quantity * effectiveCost;
       });
     });

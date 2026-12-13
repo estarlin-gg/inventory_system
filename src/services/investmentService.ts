@@ -36,71 +36,41 @@ const getAllInvestments = async (): Promise<Investment[]> => {
   })) as Investment[];
 };
 
+/**
+ * La inversión y el aumento de stock (producto + proveedor) se ejecutan en una
+ * sola transacción de Postgres mediante `register_investment`. Así no quedan
+ * inversiones sin stock ni stock sin inversión si algo falla a mitad de camino.
+ */
 const createInvestment = async (inv: InvestmentCreate): Promise<Investment> => {
-  const userId = await getCurrentUserId();
+  const { data, error } = await supabase.rpc("register_investment", {
+    p_supplier_id: inv.supplier_id,
+    p_product_id: inv.product_id,
+    p_quantity: inv.quantity,
+    p_unit_cost: inv.unit_cost,
+    p_note: inv.note ?? null,
+  });
+  if (error) throw error;
 
-  const { data: investData, error: investError } = await supabase
-    .from("investments")
-    .insert({ ...inv, user_id: userId })
-    .select("*, products(product_name)")
-    .single();
-  if (investError) throw investError;
-
-  const { data: psRow } = await supabase
-    .from("product_suppliers")
-    .select("stock")
-    .eq("product_id", inv.product_id)
-    .eq("supplier_id", inv.supplier_id)
-    .single();
-
-  const currentSupplierStock = psRow?.stock ?? 0;
-  const { error: stockError } = await supabase
-    .from("product_suppliers")
-    .update({ stock: currentSupplierStock + inv.quantity })
-    .eq("product_id", inv.product_id)
-    .eq("supplier_id", inv.supplier_id);
-  if (stockError) throw stockError;
+  const row = (Array.isArray(data) ? data[0] : data) as
+    | Record<string, unknown>
+    | null;
+  if (!row) throw new Error("No se pudo registrar la inversión");
 
   return {
-    ...investData,
-    product_name: (investData.products as { product_name: string } | null)?.product_name ?? "",
+    ...row,
+    product_name: (row.product_name as string | undefined) ?? "",
   } as unknown as Investment;
 };
 
+/**
+ * Igual que al crear: la eliminación de la inversión y el descuento de stock
+ * se hacen de forma atómica en `delete_investment`.
+ */
 const deleteInvestment = async (id: number): Promise<void> => {
-  const userId = await getCurrentUserId();
-
-  const { data: inv, error: fetchError } = await supabase
-    .from("investments")
-    .select("product_id, quantity, supplier_id")
-    .eq("id", id)
-    .eq("user_id", userId)
-    .single();
-  if (fetchError) throw fetchError;
-
-  const { error } = await supabase
-    .from("investments")
-    .delete()
-    .eq("id", id)
-    .eq("user_id", userId);
+  const { error } = await supabase.rpc("delete_investment", {
+    p_investment_id: id,
+  });
   if (error) throw error;
-
-  if (inv) {
-    const { data: psRow } = await supabase
-      .from("product_suppliers")
-      .select("stock")
-      .eq("product_id", inv.product_id)
-      .eq("supplier_id", inv.supplier_id)
-      .single();
-
-    const currentSupplierStock = psRow?.stock ?? 0;
-    const newStock = Math.max(0, currentSupplierStock - inv.quantity);
-    await supabase
-      .from("product_suppliers")
-      .update({ stock: newStock })
-      .eq("product_id", inv.product_id)
-      .eq("supplier_id", inv.supplier_id);
-  }
 };
 
 export const investmentService = {

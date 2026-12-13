@@ -1,55 +1,60 @@
-import { useState } from "react";
-import { AnalyticsSelect } from "../AnalyticsSelect";
 import { useAnalytics } from "../../../hooks/useAnalytics";
 import { formatCurrency } from "../../../helpers/formatCurrency";
-import { MdInventory, MdPointOfSale } from "react-icons/md";
-import { RiMoneyDollarCircleFill } from "react-icons/ri";
 import AnalyticsBarChart from "../../chart/BarChart";
-import { Stat } from "../../chart/Stat";
-import { Mode, Period } from "../../../models/analytic";
+import { EmptyState } from "../../ui/DataTable";
+import { HiOutlineChartBar } from "react-icons/hi";
+import { AnalyticsFilters } from "../../../models/analytic";
+import { AnalyticsMetric } from "../AnalyticsMetric";
+import { AnalyticsPanel } from "../AnalyticsPanel";
 
-export const GeneralAnalyticsTab = () => {
-  const [period, setPeriod] = useState<Period>("day");
-  const [mode, setMode] = useState<Mode>("period");
-  const [month, setMonth] = useState<number>(new Date().getMonth());
-  const [year, setYear] = useState<number>(new Date().getFullYear());
-  const [range, setRange] = useState<{ startDate: Date; endDate: Date }>();
+interface GeneralAnalyticsTabProps {
+  filters: AnalyticsFilters;
+}
 
+export const GeneralAnalyticsTab = ({ filters }: GeneralAnalyticsTabProps) => {
   const { totalIncome, totalStock, totalSales, groupedData } = useAnalytics(
-    period,
-    mode,
-    { month, year, range }
+    filters.period,
+    filters.mode,
+    { month: filters.month, year: filters.year, range: filters.range }
   );
 
   return (
-    <>
-      <div className="flex justify-end">
-        <AnalyticsSelect
-          period={period}
-          onPeriodChange={setPeriod}
-          mode={mode}
-          onModeChange={setMode}
-          month={month}
-          year={year}
-          onMonthChange={setMonth}
-          onYearChange={setYear}
-          onRangeChange={setRange}
+    <div className="space-y-4">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+        <AnalyticsMetric
+          label="Ingresos totales"
+          value={formatCurrency(totalIncome)}
+          hint="Monto vendido en el período"
+          tone="blue"
+        />
+        <AnalyticsMetric
+          label="Stock vendido"
+          value={totalStock}
+          hint="Unidades vendidas"
+        />
+        <AnalyticsMetric
+          label="Total de ventas"
+          value={totalSales}
+          hint="Transacciones registradas"
         />
       </div>
 
-      <div className="mt-4 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-        <Stat
-          title="Ingresos totales"
-          data={formatCurrency(totalIncome)}
-          icon={RiMoneyDollarCircleFill}
-        />
-        <Stat title="Stock vendido" data={totalStock} icon={MdInventory} />
-        <Stat title="Total de ventas" data={totalSales} icon={MdPointOfSale} />
-      </div>
-
-      <div className="grid gap-4 mt-8 h-96">
-        <AnalyticsBarChart data={groupedData} />
-      </div>
-    </>
+      <AnalyticsPanel
+        title="Ingresos por período"
+        description="Comparativa de ingresos según el filtro aplicado"
+      >
+        {groupedData.length === 0 ? (
+          <EmptyState
+            icon={<HiOutlineChartBar size={26} />}
+            title="Sin datos para el período"
+            description="No hay ventas registradas en el rango seleccionado."
+          />
+        ) : (
+          <div className="h-72 sm:h-80">
+            <AnalyticsBarChart data={groupedData} />
+          </div>
+        )}
+      </AnalyticsPanel>
+    </div>
   );
 };

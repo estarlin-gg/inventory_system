@@ -1,17 +1,24 @@
 import { z } from "zod";
 
+const numberField = (label: string) =>
+  z.number({ error: `${label} debe ser un número válido` });
+
 export const productCreateSchema = z.object({
-  product_name: z.string().min(1, "El nombre es obligatorio"),
-  description: z.string().optional(),
-  price: z.number().nonnegative({ message: "El precio no puede ser negativo" }),
-  cost: z
-    .number()
-    .nonnegative({ message: "El costo no puede ser negativo" }),
-  stock: z
-    .number()
-    .int()
+  product_name: z.string().trim().min(1, "El nombre es obligatorio"),
+  description: z.string().trim().optional(),
+  price: numberField("El precio").nonnegative({
+    message: "El precio no puede ser negativo",
+  }),
+  cost: numberField("El costo").nonnegative({
+    message: "El costo no puede ser negativo",
+  }),
+  stock: numberField("El stock")
+    .int({ message: "El stock debe ser un número entero" })
     .nonnegative({ message: "El stock no puede ser negativo" }),
-  discount: z.number().min(0).max(100).optional(),
+  discount: numberField("El descuento")
+    .min(0, { message: "El descuento no puede ser negativo" })
+    .max(100, { message: "El descuento no puede superar 100%" })
+    .optional(),
 });
 
 export const productSchema = productCreateSchema.extend({
@@ -22,3 +29,9 @@ export const productSchema = productCreateSchema.extend({
 
 export type Product = z.infer<typeof productSchema>;
 export type ProductCreate = z.infer<typeof productCreateSchema>;
+
+export interface ProductSupplierPair {
+  product_id: number;
+  supplier_id: number;
+  stock: number;
+}

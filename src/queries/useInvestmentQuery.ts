@@ -21,6 +21,7 @@ export const useInvestmentQuery = (supplierId?: number) => {
       await queryClient.refetchQueries({ queryKey: ["investments"] });
       await queryClient.invalidateQueries({ queryKey: ["products"] });
       await queryClient.invalidateQueries({ queryKey: ["supplierProducts"] });
+      await queryClient.invalidateQueries({ queryKey: ["productSupplierPairs"] });
     },
   });
 
@@ -31,6 +32,7 @@ export const useInvestmentQuery = (supplierId?: number) => {
       await queryClient.refetchQueries({ queryKey: ["investments"] });
       await queryClient.invalidateQueries({ queryKey: ["products"] });
       await queryClient.invalidateQueries({ queryKey: ["supplierProducts"] });
+      await queryClient.invalidateQueries({ queryKey: ["productSupplierPairs"] });
     },
   });
 

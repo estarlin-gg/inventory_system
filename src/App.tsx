@@ -5,16 +5,15 @@ import { useAuthListener } from "./hooks/useAuthListener";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { queryClient } from "./queries/queryClient";
 import { ReactQueryDevtools } from "@tanstack/react-query-devtools";
-import { ThemeInitializer } from "./hooks/ThemeInitializer";
 import { ToastContainer } from "react-toastify";
-import { useThemeMode } from "flowbite-react";
 import { useEffect } from "react";
 import { syncService } from "./services/offline";
 import { isElectron } from "./utils/platform";
+import { useAppTheme } from "./context/AppThemeContext";
 
 function App() {
   const loading = useStore((state) => state.isLoading);
-  const { computedMode } = useThemeMode();
+  const { mode } = useAppTheme();
 
   useAuthListener();
 
@@ -28,10 +27,9 @@ function App() {
   return (
     <QueryClientProvider client={queryClient}>
       <ReactQueryDevtools initialIsOpen={false} />
-      <ThemeInitializer />
       {loading && <Loading />}
       <Outlet />
-      <ToastContainer theme={computedMode}  />
+      <ToastContainer theme={mode} />
     </QueryClientProvider>
   );
 }

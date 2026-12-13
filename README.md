@@ -45,7 +45,7 @@ Aplicación de gestión de inventario desarrollada con React + TypeScript, Supab
 | Capa | Tecnología |
 |------|-----------|
 | Frontend | React 19, TypeScript, Tailwind CSS v4 |
-| UI | Flowbite React |
+| UI | Material Tailwind React |
 | State | Zustand |
 | Server State | TanStack React Query |
 | Backend | Supabase (PostgreSQL, Auth, RLS) |
@@ -132,23 +132,21 @@ electron/
 
 ## Base de Datos
 
-Requiere las siguientes migraciones en Supabase:
+La migración completa está en
+[`src/lib/migrations/001_create_suppliers.sql`](src/lib/migrations/001_create_suppliers.sql).
+Es idempotente y crea/actualiza:
 
-```sql
--- Tabla de proveedores
-CREATE TABLE suppliers (
-  supplier_id SERIAL PRIMARY KEY,
-  name TEXT NOT NULL,
-  email TEXT,
-  phone TEXT,
-  address TEXT,
-  created_at TIMESTAMPTZ DEFAULT NOW()
-);
+- `suppliers` con `user_id` y RLS por usuario.
+- `product_suppliers` (vínculo producto ↔ proveedor con stock por proveedor).
+- `investments` (inversiones por proveedor/producto).
+- Columnas `cost`, `discount` y `final_price` en `products`, con un trigger
+  que recalcula `final_price` en el servidor.
+- La columna `cost` en `sale_products`.
+- Las funciones `register_investment` y `delete_investment` (inversión y
+  stock se actualizan en una sola transacción) y el trigger que descuenta el
+  stock del proveedor al registrar una venta.
 
--- Columnas en productos
-ALTER TABLE products ADD COLUMN IF NOT EXISTS cost NUMERIC DEFAULT 0;
-ALTER TABLE products ADD COLUMN IF NOT EXISTS supplier_id INTEGER REFERENCES suppliers(supplier_id);
-
--- Columna de costo en sale_products
-ALTER TABLE sale_products ADD COLUMN IF NOT EXISTS cost NUMERIC DEFAULT 0;
-```
+Todas las tablas nuevas tienen RLS activado con políticas basadas en
+`auth.uid()`. Ejecuta la migración en el SQL Editor de Supabase (o con
+`supabase db push`) antes de usar la aplicación. Si ya existían filas en
+`suppliers` sin `user_id`, asígnalas a su dueño antes de activar RLS.

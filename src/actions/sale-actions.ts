@@ -4,6 +4,7 @@ import Swal from "sweetalert2";
 import { queryClient } from "../queries/queryClient";
 import { Sale } from "../models/sale";
 import { toast } from "react-toastify";
+import { networkService } from "../services/offline";
 
 export const useSaleActions = () => {
   const { saleQuery, createSaleMutation } = useSaleQuery();
@@ -39,6 +40,10 @@ export const useSaleActions = () => {
         await queryClient.invalidateQueries({ queryKey: ["sales"] });
         await queryClient.invalidateQueries({ queryKey: ["products"] });
         await queryClient.invalidateQueries({ queryKey: ["history"] });
+        if (networkService.isOnline) {
+          await queryClient.invalidateQueries({ queryKey: ["supplierProducts"] });
+          await queryClient.invalidateQueries({ queryKey: ["productSupplierPairs"] });
+        }
         await queryClient.refetchQueries({ queryKey: ["sales"] });
         await queryClient.refetchQueries({ queryKey: ["products"] });
         await queryClient.refetchQueries({ queryKey: ["history"] });

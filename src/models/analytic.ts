@@ -31,6 +31,14 @@ export interface Range {
   endDate: Date;
 }
 
+export interface AnalyticsFilters {
+  period: Period;
+  mode: Mode;
+  month: number;
+  year: number;
+  range?: Range;
+}
+
 export interface ProductAnalytics {
   id: number;
   product_name: string;

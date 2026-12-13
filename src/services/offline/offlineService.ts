@@ -2,6 +2,7 @@ import { getDB, SyncQueueEntry } from "./db";
 import { Product, ProductCreate } from "../../models/product";
 import { Sale } from "../../models/sale";
 import { Supplier, SupplierCreate } from "../../models/supplier";
+import { computeFinalPrice } from "../../helpers/productPricing";
 
 const generateId = (): string => {
   return crypto.randomUUID();
@@ -41,9 +42,7 @@ const createProduct = async (p: ProductCreate): Promise<Product> => {
   const newProduct: Product = {
     ...p,
     product_id: maxId + 1,
-    final_price: p.discount
-      ? p.price - p.price * (p.discount / 100)
-      : p.price,
+    final_price: computeFinalPrice(p.price, p.discount),
   };
 
   await db.put("products", newProduct);
@@ -59,12 +58,10 @@ const updateProduct = async (id: number, p: Partial<ProductCreate>): Promise<Pro
   const updated: Product = {
     ...existing,
     ...p,
-    final_price:
-      p.price !== undefined
-        ? p.discount
-          ? p.price - p.price * (p.discount / 100)
-          : p.price
-        : existing.final_price,
+    final_price: computeFinalPrice(
+      p.price ?? existing.price,
+      p.discount ?? existing.discount
+    ),
   };
 
   await db.put("products", updated);
@@ -176,6 +173,16 @@ const markSynced = async (id: string): Promise<void> => {
   }
 };
 
+const markFailed = async (id: string, error: unknown): Promise<void> => {
+  const db = await getDB();
+  const entry = await db.get("syncQueue", id);
+  if (!entry) return;
+
+  entry.attempts = (entry.attempts ?? 0) + 1;
+  entry.lastError = error instanceof Error ? error.message : String(error);
+  await db.put("syncQueue", entry);
+};
+
 const clearSyncedEntries = async (): Promise<void> => {
   const db = await getDB();
   const all = await db.getAll("syncQueue");
@@ -209,6 +216,6 @@ export const offlineService = {
   products: { get: getProducts, save: saveProducts, create: createProduct, update: updateProduct, remove: deleteProduct },
   sales: { get: getSales, save: saveSales, create: createSale },
   suppliers: { get: getSuppliers, save: saveSuppliers, create: createSupplier, update: updateSupplier, remove: deleteSupplier },
-  sync: { getPending: getPendingEntries, markSynced, clearSynced: clearSyncedEntries },
+  sync: { getPending: getPendingEntries, markSynced, markFailed, clearSynced: clearSyncedEntries },
   auth: { save: saveAuth, get: getAuth, clear: clearAuth },
 };

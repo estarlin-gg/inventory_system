@@ -1,28 +1,28 @@
-import { useState } from "react";
-import { AnalyticsSelect } from "../AnalyticsSelect";
+import { useNavigate } from "react-router-dom";
+import { HiOutlineTruck } from "react-icons/hi";
 import { useSupplierAnalytics } from "../../../hooks/useSupplierAnalytics";
-import { MdInventory, MdTrendingUp, MdStorage } from "react-icons/md";
-import { Stat } from "../../chart/Stat";
-import { Mode, Period } from "../../../models/analytic";
+import { AnalyticsFilters } from "../../../models/analytic";
 import { formatCurrency } from "../../../helpers/formatCurrency";
+import { Button } from "../../ui/Button";
+import { AnalyticsMetric } from "../AnalyticsMetric";
+import { AnalyticsPanel } from "../AnalyticsPanel";
 import {
-  Table,
+  DataTable,
+  EmptyState,
   TableBody,
   TableCell,
   TableHead,
   TableHeadCell,
   TableRow,
-  Button,
-} from "flowbite-react";
-import { BiShow } from "react-icons/bi";
-import { useNavigate } from "react-router-dom";
+} from "../../ui/DataTable";
 
-export const SupplierAnalyticsTab = () => {
-  const [period, setPeriod] = useState<Period>("year");
-  const [mode, setMode] = useState<Mode>("period");
-  const [month, setMonth] = useState<number>(new Date().getMonth());
-  const [year, setYear] = useState<number>(new Date().getFullYear());
-  const [range, setRange] = useState<{ startDate: Date; endDate: Date }>();
+interface SupplierAnalyticsTabProps {
+  filters: AnalyticsFilters;
+}
+
+export const SupplierAnalyticsTab = ({
+  filters,
+}: SupplierAnalyticsTabProps) => {
   const navigate = useNavigate();
 
   const {
@@ -30,106 +30,113 @@ export const SupplierAnalyticsTab = () => {
     totalInventoryInvestment,
     totalRevenue,
     totalProfit,
-  } = useSupplierAnalytics(period, mode, { month, year, range });
+  } = useSupplierAnalytics(filters.period, filters.mode, {
+    month: filters.month,
+    year: filters.year,
+    range: filters.range,
+  });
 
   return (
-    <>
-      <div className="flex justify-end">
-        <AnalyticsSelect
-          period={period}
-          onPeriodChange={setPeriod}
-          mode={mode}
-          onModeChange={setMode}
-          month={month}
-          year={year}
-          onMonthChange={setMonth}
-          onYearChange={setYear}
-          onRangeChange={setRange}
+    <div className="space-y-4">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+        <AnalyticsMetric
+          label="Inversión en inventario"
+          value={formatCurrency(totalInventoryInvestment)}
+          hint="Costo del stock actual"
+        />
+        <AnalyticsMetric
+          label="Ingresos totales"
+          value={formatCurrency(totalRevenue)}
+          hint="Monto vendido en el período"
+          tone="blue"
+        />
+        <AnalyticsMetric
+          label="Ganancia"
+          value={formatCurrency(totalProfit)}
+          hint="Ingresos menos inversión"
+          tone={totalProfit >= 0 ? "green" : "red"}
         />
       </div>
 
-      <div className="mt-4 grid grid-cols-1 md:grid-cols-3 gap-4">
-        <Stat
-          title="Inversión en inventario"
-          data={formatCurrency(totalInventoryInvestment)}
-          icon={MdStorage}
-        />
-        <Stat
-          title="Ingresos totales"
-          data={formatCurrency(totalRevenue)}
-          icon={MdInventory}
-        />
-        <Stat
-          title="Ganancia"
-          data={formatCurrency(totalProfit)}
-          icon={MdTrendingUp}
-        />
-      </div>
-
-      <div className="mt-4 overflow-x-auto">
+      <AnalyticsPanel
+        title="Rendimiento por proveedor"
+        description="Compras, ventas y rentabilidad de cada proveedor"
+        bodyClassName="p-0"
+      >
         {supplierAnalytics.length === 0 ? (
-          <p className="text-center text-gray-500 dark:text-gray-400 py-10">
-            No hay datos de compras a proveedores para mostrar
-          </p>
+          <EmptyState
+            icon={<HiOutlineTruck size={26} />}
+            title="No hay datos de proveedores"
+            description="Registra compras a proveedores para ver su rendimiento."
+          />
         ) : (
-          <Table striped>
+          <DataTable>
             <TableHead>
-              <TableRow className="bg-gray-100 dark:bg-gray-900">
-                <TableHeadCell className="dark:text-gray-100">Proveedor</TableHeadCell>
-                <TableHeadCell className="dark:text-gray-100">Productos</TableHeadCell>
-                <TableHeadCell className="dark:text-gray-100">Stock total</TableHeadCell>
-                <TableHeadCell className="dark:text-gray-100">Inversión inventario</TableHeadCell>
-                <TableHeadCell className="dark:text-gray-100">Unidades vendidas</TableHeadCell>
-                <TableHeadCell className="dark:text-gray-100">Ingresos ventas</TableHeadCell>
-                <TableHeadCell className="dark:text-gray-100">Ganancia ventas</TableHeadCell>
-                <TableHeadCell className="dark:text-gray-100"></TableHeadCell>
+              <TableRow>
+                <TableHeadCell>Proveedor</TableHeadCell>
+                <TableHeadCell className="hidden sm:table-cell">
+                  Productos
+                </TableHeadCell>
+                <TableHeadCell className="hidden md:table-cell">
+                  Stock total
+                </TableHeadCell>
+                <TableHeadCell className="hidden lg:table-cell">
+                  Inversión inventario
+                </TableHeadCell>
+                <TableHeadCell>Unidades vendidas</TableHeadCell>
+                <TableHeadCell className="hidden sm:table-cell">
+                  Ingresos
+                </TableHeadCell>
+                <TableHeadCell>Ganancia</TableHeadCell>
+                <TableHeadCell className="text-right">
+                  <span className="sr-only">Acciones</span>
+                </TableHeadCell>
               </TableRow>
             </TableHead>
-            <TableBody className="divide-y">
+
+            <TableBody>
               {supplierAnalytics.map((s) => (
-                <TableRow key={s.supplier_id} className="bg-white dark:bg-gray-800">
-                  <TableCell className="whitespace-nowrap font-medium text-gray-900 dark:text-gray-100">
+                <TableRow key={s.supplier_id}>
+                  <TableCell className="whitespace-nowrap font-semibold text-gray-900 dark:text-gray-100">
                     {s.supplier_name}
                   </TableCell>
-                  <TableCell className="dark:text-gray-300">
+                  <TableCell className="hidden sm:table-cell">
                     {s.productsBought}
                   </TableCell>
-                  <TableCell className="dark:text-gray-300">
+                  <TableCell className="hidden md:table-cell">
                     {s.totalStock}
                   </TableCell>
-                  <TableCell className="dark:text-gray-300">
+                  <TableCell className="hidden lg:table-cell">
                     {formatCurrency(s.inventoryInvestment)}
                   </TableCell>
-                  <TableCell className="dark:text-gray-300">
-                    {s.totalUnits}
-                  </TableCell>
-                  <TableCell className="dark:text-gray-300">
+                  <TableCell>{s.totalUnits}</TableCell>
+                  <TableCell className="hidden sm:table-cell">
                     {formatCurrency(s.totalRevenue)}
                   </TableCell>
                   <TableCell
-                    className={`font-medium ${
+                    className={`font-semibold ${
                       s.profit >= 0
-                        ? "text-green-600 dark:text-green-400"
-                        : "text-red-600 dark:text-red-400"
+                        ? "text-emerald-600 dark:text-emerald-300"
+                        : "text-rose-600 dark:text-rose-300"
                     }`}
                   >
                     {formatCurrency(s.profit)}
                   </TableCell>
-                  <TableCell>
+                  <TableCell className="text-right">
                     <Button
-                      size="xs"
-                      color="gray"
+                      size="sm"
+                      variant="outline"
                       onClick={() => navigate(`/suppliers/${s.supplier_id}`)}
                     >
-                      <BiShow className="mr-1" /> Ver análisis
+                      Ver análisis
                     </Button>
                   </TableCell>
                 </TableRow>
               ))}
             </TableBody>
-          </Table>
+          </DataTable>
         )}
-      </div>
-    </>
+      </AnalyticsPanel>
+    </div>
   );
 };

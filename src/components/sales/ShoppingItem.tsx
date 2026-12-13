@@ -1,12 +1,13 @@
-import { Button } from "flowbite-react";
-
 import { BiMinus, BiPlus, BiTrash } from "react-icons/bi";
 import { useStore } from "../../store/store";
 import { SalesProduct } from "../../models/sale";
+import { formatCurrency } from "../../helpers/formatCurrency";
+import { getEffectiveUnitPrice } from "../../helpers/productPricing";
 
 interface ShoppingItemProps {
   product: SalesProduct;
 }
+
 export const ShoppingItem = ({ product }: ShoppingItemProps) => {
   const removeProduct = useStore((state) => state.removeProduct);
   const decreaseQuantity = useStore((s) => s.decreaseQuantity);
@@ -20,51 +21,56 @@ export const ShoppingItem = ({ product }: ShoppingItemProps) => {
   const canIncrease = product.quantity < availableStock;
 
   return (
-    <div className="flex justify-between shadow-xs items-center gap-3 py-3 px-2 border-b border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800">
-      <div className="flex flex-col gap-2">
-        <h2 className="capitalize font-medium text-gray-900 dark:text-gray-100 line-clamp-2">
-          {product.product_name}
-        </h2>
-        <p className="text-sm font-semibold text-green-600 dark:text-green-400">
-          ${product.final_price.toFixed(2)}
-        </p>
-      </div>
-      <div className="flex flex-col items-end gap-2">
-        <Button
+    <div className="rounded-xl border border-gray-200 bg-white p-3 dark:border-gray-700 dark:bg-gray-800/60">
+      <div className="flex items-start justify-between gap-2">
+        <div className="min-w-0">
+          <h3 className="line-clamp-2 text-sm font-semibold capitalize text-gray-800 dark:text-gray-100">
+            {product.product_name}
+          </h3>
+          <p className="mt-0.5 text-xs text-gray-500 dark:text-gray-400">
+            {formatCurrency(getEffectiveUnitPrice(product))} c/u
+          </p>
+        </div>
+
+        <button
+          type="button"
           onClick={() => removeProduct(product.product_id)}
-          color="red"
-          outline
-          size="xs"
+          aria-label={`Quitar ${product.product_name}`}
+          className="shrink-0 rounded-lg p-1.5 text-gray-400 transition hover:bg-rose-50 hover:text-rose-600 dark:text-gray-500 dark:hover:bg-rose-500/15 dark:hover:text-rose-300"
         >
           <BiTrash size={15} />
-        </Button>
+        </button>
+      </div>
 
-        <div className="flex items-center gap-1">
-          <Button
-            onClick={() => {
-              decreaseQuantity(product.product_id);
-            }}
-            color="alternative"
-            size="xs"
+      <div className="mt-2.5 flex items-center justify-between gap-2">
+        <div className="inline-flex items-center rounded-full border border-gray-200 bg-gray-50 p-0.5 dark:border-gray-700 dark:bg-gray-800">
+          <button
+            type="button"
+            onClick={() => decreaseQuantity(product.product_id)}
+            aria-label="Disminuir cantidad"
+            className="grid h-7 w-7 place-items-center rounded-full text-gray-600 transition hover:bg-white hover:text-gray-900 dark:text-gray-300 dark:hover:bg-gray-700 dark:hover:text-white"
           >
-            <BiMinus />
-          </Button>
+            <BiMinus size={14} />
+          </button>
 
-          <span className="text-sm font-medium w-8 text-center dark:text-gray-100">
+          <span className="w-7 text-center text-xs font-bold text-gray-800 dark:text-gray-100">
             {product.quantity}
           </span>
 
-          <Button
+          <button
+            type="button"
             disabled={!canIncrease}
-            onClick={() => {
-              addToShop({ ...product });
-            }}
-            color="alternative"
-            size="xs"
+            onClick={() => addToShop({ ...product })}
+            aria-label="Aumentar cantidad"
+            className="grid h-7 w-7 place-items-center rounded-full text-gray-600 transition hover:bg-white hover:text-gray-900 disabled:cursor-not-allowed disabled:opacity-40 dark:text-gray-300 dark:hover:bg-gray-700 dark:hover:text-white"
           >
-            <BiPlus />
-          </Button>
+            <BiPlus size={14} />
+          </button>
         </div>
+
+        <span className="text-sm font-bold text-gray-900 dark:text-white">
+          {formatCurrency(product.final_price)}
+        </span>
       </div>
     </div>
   );

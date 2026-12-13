@@ -1,12 +1,11 @@
-import { Datepicker, TextInput } from "flowbite-react";
 import { BiSearch } from "react-icons/bi";
-
 import { useStore } from "../store/store";
 import { SalesTable } from "../components/sales/SaleTable";
-
 import { useFilter } from "../hooks/useFilter";
 import { useHistoryQuery } from "../queries/useHistoryQuery";
 import { Loading } from "../components/ui/Loading";
+import { PageHeader } from "../components/ui/PageHeader";
+import { TextInput } from "../components/ui/FormControls";
 
 export const HistoryPage = () => {
   const sales = useStore((state) => state.sales);
@@ -17,34 +16,40 @@ export const HistoryPage = () => {
     return <Loading />;
   }
 
+  const today = new Date().toISOString().split("T")[0];
+
   return (
-    <section>
-      <div className="border-b border-gray-300 py-2 ">
-        <h2 className="text-3xl font-medium">Historial de ventas</h2>
-      </div>
-      <div className="mt-2 flex gap-4 flex-col">
-        <h2 className="text-xl">Filtros de busqueda:</h2>
-        <div className="flex flex-col md:flex-row gap-3">
-          <div className="max-w-md">
-            <TextInput
-              sizing="md"
-              type="search"
-              icon={BiSearch}
-              placeholder="Busca por ID, cliente.."
-              onChange={(e) => setQuery(e.target.value)}
-            />
-          </div>
-          <Datepicker onChange={(e) => setDate(e)} maxDate={new Date()} />
-        </div>
-      </div>
-      <div className="mt-8">
-        <SalesTable
-          sales={filteredData}
-          showId={true}
-          showButtons="both"
-          pagination={true}
+    <section className="space-y-6">
+      <PageHeader title="Historial de ventas" />
+
+      <div className="grid grid-cols-1 gap-4 rounded-lg border border-gray-200 bg-white p-4 shadow-sm md:grid-cols-[minmax(0,1fr)_220px] dark:border-gray-700 dark:bg-gray-800">
+        <TextInput
+          type="search"
+          label="Buscar"
+          placeholder="Busca por ID o cliente..."
+          icon={<BiSearch />}
+          aria-label="Buscar ventas"
+          onChange={(e) => setQuery(e.target.value)}
+        />
+
+        <TextInput
+          type="date"
+          label="Fecha"
+          max={today}
+          aria-label="Filtrar por fecha"
+          onChange={(e) => {
+            const value = e.target.value;
+            setDate(value ? new Date(`${value}T00:00:00`) : null);
+          }}
         />
       </div>
+
+      <SalesTable
+        sales={filteredData}
+        showId={true}
+        showButtons="both"
+        pagination={true}
+      />
     </section>
   );
 };

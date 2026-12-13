@@ -1,18 +1,20 @@
+import { useState, useMemo } from "react";
+import { BiSearch } from "react-icons/bi";
+import { MdInventory } from "react-icons/md";
+import { useNoSupplierAnalytics } from "../../../hooks/useNoSupplierAnalytics";
+import { formatCurrency } from "../../../helpers/formatCurrency";
+import { TextInput } from "../../ui/FormControls";
+import { AnalyticsMetric } from "../AnalyticsMetric";
+import { AnalyticsPanel } from "../AnalyticsPanel";
 import {
-  Table,
+  DataTable,
+  EmptyState,
   TableBody,
   TableCell,
   TableHead,
   TableHeadCell,
   TableRow,
-  TextInput,
-} from "flowbite-react";
-import { useState, useMemo } from "react";
-import { BiSearch } from "react-icons/bi";
-import { MdAttachMoney, MdInventory } from "react-icons/md";
-import { Stat } from "../../chart/Stat";
-import { useNoSupplierAnalytics } from "../../../hooks/useNoSupplierAnalytics";
-import { formatCurrency } from "../../../helpers/formatCurrency";
+} from "../../ui/DataTable";
 
 export const NoSupplierAnalyticsTab = () => {
   const { noSupplierProducts, totalInvestment, totalStock, count } =
@@ -28,87 +30,93 @@ export const NoSupplierAnalyticsTab = () => {
   }, [noSupplierProducts, search]);
 
   return (
-    <div>
-      <div className="mt-4 grid grid-cols-1 md:grid-cols-3 gap-4">
-        <Stat
-          title="Productos sin proveedor"
-          data={count}
-          icon={MdInventory}
+    <div className="space-y-4">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+        <AnalyticsMetric
+          label="Productos sin proveedor"
+          value={count}
+          hint="Pendientes de asignación"
+          tone="blue"
         />
-        <Stat
-          title="Inversión total"
-          data={formatCurrency(totalInvestment)}
-          icon={MdAttachMoney}
+        <AnalyticsMetric
+          label="Inversión total"
+          value={formatCurrency(totalInvestment)}
+          hint="Costo del stock sin proveedor"
         />
-        <Stat
-          title="Stock total"
-          data={totalStock}
-          icon={MdInventory}
-        />
-      </div>
-
-      <div className="mt-4">
-        <TextInput
-          sizing="md"
-          type="search"
-          icon={BiSearch}
-          placeholder="Buscar producto..."
-          onChange={(e) => setSearch(e.target.value)}
+        <AnalyticsMetric
+          label="Stock total"
+          value={totalStock}
+          hint="Unidades disponibles"
         />
       </div>
 
-      <div className="mt-4 overflow-x-auto">
+      <AnalyticsPanel
+        title="Productos sin proveedor"
+        description="Inventario que aún no está asociado a un proveedor"
+        bodyClassName="p-0"
+        actions={
+          <TextInput
+            type="search"
+            placeholder="Buscar producto..."
+            icon={<BiSearch />}
+            aria-label="Buscar productos sin proveedor"
+            onChange={(e) => setSearch(e.target.value)}
+            containerClassName="w-full sm:w-64"
+          />
+        }
+      >
         {filtered.length === 0 ? (
-          <p className="text-center text-gray-500 dark:text-gray-400 py-10">
-            {noSupplierProducts.length === 0
-              ? "Todos los productos tienen proveedor asignado"
-              : "No se encontraron productos"}
-          </p>
+          <EmptyState
+            icon={<MdInventory size={26} />}
+            title={
+              noSupplierProducts.length === 0
+                ? "Todos los productos tienen proveedor"
+                : "No se encontraron productos"
+            }
+            description={
+              noSupplierProducts.length === 0
+                ? "No hay productos pendientes de asignación."
+                : "Prueba con otro término de búsqueda."
+            }
+          />
         ) : (
-          <Table striped>
+          <DataTable>
             <TableHead>
-              <TableRow className="bg-gray-100 dark:bg-gray-900">
-                <TableHeadCell className="dark:text-gray-100">
-                  Producto
-                </TableHeadCell>
-                <TableHeadCell className="dark:text-gray-100">
+              <TableRow>
+                <TableHeadCell>Producto</TableHeadCell>
+                <TableHeadCell className="hidden sm:table-cell">
                   Costo unit.
                 </TableHeadCell>
-                <TableHeadCell className="dark:text-gray-100">
-                  Precio venta
-                </TableHeadCell>
-                <TableHeadCell className="dark:text-gray-100">
+                <TableHeadCell>Precio venta</TableHeadCell>
+                <TableHeadCell className="hidden md:table-cell">
                   Stock
                 </TableHeadCell>
-                <TableHeadCell className="dark:text-gray-100">
-                  Inversión
-                </TableHeadCell>
+                <TableHeadCell>Inversión</TableHeadCell>
               </TableRow>
             </TableHead>
-            <TableBody className="divide-y">
+
+            <TableBody>
               {filtered.map((p) => (
-                <TableRow key={p.product_id} className="bg-white dark:bg-gray-800">
-                  <TableCell className="whitespace-nowrap font-medium text-gray-900 dark:text-gray-100">
+                <TableRow key={p.product_id}>
+                  <TableCell className="whitespace-nowrap font-semibold text-gray-900 dark:text-gray-100">
                     {p.product_name}
                   </TableCell>
-                  <TableCell className="dark:text-gray-300">
+                  <TableCell className="hidden sm:table-cell">
                     {formatCurrency(p.cost)}
                   </TableCell>
-                  <TableCell className="dark:text-gray-300">
-                    {formatCurrency(p.price)}
-                  </TableCell>
-                  <TableCell className="dark:text-gray-300">
+                  <TableCell>{formatCurrency(p.price)}</TableCell>
+                  <TableCell className="hidden md:table-cell">
                     {p.stock}
                   </TableCell>
-                  <TableCell className="dark:text-gray-300">
+                  <TableCell className="font-semibold text-gray-800 dark:text-gray-100">
                     {formatCurrency(p.totalInvestment)}
                   </TableCell>
                 </TableRow>
               ))}
             </TableBody>
-          </Table>
+          </DataTable>
         )}
-      </div>
+      </AnalyticsPanel>
     </div>
   );
 };

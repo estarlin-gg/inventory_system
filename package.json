@@ -10,7 +10,6 @@
     "build": "tsc -b && vite build",
     "lint": "eslint .",
     "preview": "vite preview",
-    "postinstall": "flowbite-react patch",
     "electron:dev": "vite build && electron .",
     "electron:dev:watch": "concurrently \"vite\" \"wait-on http://localhost:5173 && cross-env VITE_DEV_SERVER_URL=http://localhost:5173 electron .\"",
     "electron:build": "vite build && electron-builder",
@@ -20,13 +19,13 @@
   },
   "dependencies": {
     "@hookform/resolvers": "^5.2.1",
+    "@material-tailwind/react": "2.1.10",
     "@react-pdf/renderer": "^4.3.1",
     "@supabase/supabase-js": "^2.56.1",
     "@tanstack/react-query": "^5.85.5",
     "@tanstack/react-query-devtools": "^5.87.1",
     "axios": "^1.11.0",
     "date-fns": "^4.1.0",
-    "flowbite-react": "^0.11.7",
     "idb": "^8.0.3",
     "react": "^19.1.0",
     "react-dom": "^19.1.0",
@@ -83,11 +82,5 @@
     "linux": {
       "target": "AppImage"
     }
-  },
-  "pnpm": {
-    "onlyBuiltDependencies": [
-      "esbuild",
-      "electron-winstaller"
-    ]
   }
 }

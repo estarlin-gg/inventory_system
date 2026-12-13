@@ -1,38 +1,38 @@
 import { useState, useMemo } from "react";
+import { BiSearch } from "react-icons/bi";
+import { MdAttachMoney } from "react-icons/md";
+import { useFinancialAnalytics } from "../../../hooks/useFinancialAnalytics";
+import { useHistoryQuery } from "../../../queries/useHistoryQuery";
+import { AnalyticsFilters } from "../../../models/analytic";
+import { Loading } from "../../ui/Loading";
+import { formatCurrency } from "../../../helpers/formatCurrency";
+import { TextInput } from "../../ui/FormControls";
+import { AnalyticsMetric } from "../AnalyticsMetric";
+import { AnalyticsPanel } from "../AnalyticsPanel";
 import {
-  TextInput,
-  Table,
+  DataTable,
+  EmptyState,
   TableBody,
   TableCell,
   TableHead,
   TableHeadCell,
   TableRow,
-} from "flowbite-react";
-import { BiSearch } from "react-icons/bi";
-import { MdAttachMoney, MdInventory, MdTrendingUp } from "react-icons/md";
-import { AnalyticsSelect } from "../AnalyticsSelect";
-import { Stat } from "../../chart/Stat";
-import { useFinancialAnalytics } from "../../../hooks/useFinancialAnalytics";
-import { useHistoryQuery } from "../../../queries/useHistoryQuery";
-import { Loading } from "../../ui/Loading";
-import { formatCurrency } from "../../../helpers/formatCurrency";
-import { Mode, Period } from "../../../models/analytic";
+} from "../../ui/DataTable";
 
-export const FinancialTab = () => {
-  const [period, setPeriod] = useState<Period>("year");
-  const [mode, setMode] = useState<Mode>("period");
-  const [month, setMonth] = useState<number>(new Date().getMonth());
-  const [year, setYear] = useState<number>(new Date().getFullYear());
-  const [range, setRange] = useState<{ startDate: Date; endDate: Date }>();
+interface FinancialTabProps {
+  filters: AnalyticsFilters;
+}
+
+export const FinancialTab = ({ filters }: FinancialTabProps) => {
   const [search, setSearch] = useState("");
 
   const { historyQuery } = useHistoryQuery();
-  const {
-    productFinancials,
-    totalInvestment,
-    totalRevenue,
-    totalProfit,
-  } = useFinancialAnalytics(period, mode, { month, year, range });
+  const { productFinancials, totalInvestment, totalRevenue, totalProfit } =
+    useFinancialAnalytics(filters.period, filters.mode, {
+      month: filters.month,
+      year: filters.year,
+      range: filters.range,
+    });
 
   const filteredProducts = useMemo(() => {
     return productFinancials.filter((p) =>
@@ -43,113 +43,92 @@ export const FinancialTab = () => {
   if (historyQuery.isLoading) return <Loading />;
 
   return (
-    <div>
-      <div className="flex justify-end mt-2">
-        <AnalyticsSelect
-          period={period}
-          onPeriodChange={setPeriod}
-          mode={mode}
-          onModeChange={setMode}
-          month={month}
-          year={year}
-          onMonthChange={setMonth}
-          onYearChange={setYear}
-          onRangeChange={setRange}
+    <div className="space-y-4">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+        <AnalyticsMetric
+          label="Inversión total"
+          value={formatCurrency(totalInvestment)}
+          hint="Costo de los productos vendidos"
+        />
+        <AnalyticsMetric
+          label="Ingresos totales"
+          value={formatCurrency(totalRevenue)}
+          hint="Monto vendido en el período"
+          tone="blue"
+        />
+        <AnalyticsMetric
+          label="Ganancia"
+          value={formatCurrency(totalProfit)}
+          hint="Ingresos menos inversión"
+          tone={totalProfit >= 0 ? "green" : "red"}
         />
       </div>
 
-      <div className="mt-4 grid grid-cols-1 md:grid-cols-3 gap-4">
-        <Stat
-          title="Inversión total"
-          data={formatCurrency(totalInvestment)}
-          icon={MdAttachMoney}
-        />
-        <Stat
-          title="Ingresos totales"
-          data={formatCurrency(totalRevenue)}
-          icon={MdInventory}
-        />
-        <Stat
-          title="Ganancia"
-          data={formatCurrency(totalProfit)}
-          icon={MdTrendingUp}
-        />
-      </div>
-
-      <div className="mt-4">
-        <TextInput
-          sizing="md"
-          type="search"
-          icon={BiSearch}
-          placeholder="Buscar producto..."
-          onChange={(e) => setSearch(e.target.value)}
-        />
-      </div>
-
-      <div className="mt-4 overflow-x-auto">
+      <AnalyticsPanel
+        title="Rentabilidad por producto"
+        description="Detalle de costos, ingresos y ganancia de cada producto"
+        bodyClassName="p-0"
+        actions={
+          <TextInput
+            type="search"
+            placeholder="Buscar producto..."
+            icon={<BiSearch />}
+            aria-label="Buscar productos"
+            onChange={(e) => setSearch(e.target.value)}
+            containerClassName="w-full sm:w-64"
+          />
+        }
+      >
         {filteredProducts.length === 0 ? (
-          <p className="text-center text-gray-500 dark:text-gray-400 py-10">
-            No hay datos financieros para mostrar
-          </p>
+          <EmptyState
+            icon={<MdAttachMoney size={26} />}
+            title="No hay datos financieros"
+            description="Registra ventas para ver la rentabilidad de tus productos."
+          />
         ) : (
-          <Table striped>
+          <DataTable>
             <TableHead>
-              <TableRow className="bg-gray-100 dark:bg-gray-900">
-                <TableHeadCell className="dark:text-gray-100">
-                  Producto
-                </TableHeadCell>
-                <TableHeadCell className="dark:text-gray-100">
+              <TableRow>
+                <TableHeadCell>Producto</TableHeadCell>
+                <TableHeadCell className="hidden sm:table-cell">
                   Costo unit.
                 </TableHeadCell>
-                <TableHeadCell className="dark:text-gray-100">
-                  Precio
-                </TableHeadCell>
-                <TableHeadCell className="dark:text-gray-100">
+                <TableHeadCell>Precio</TableHeadCell>
+                <TableHeadCell className="hidden md:table-cell">
                   Desc.
                 </TableHeadCell>
-                <TableHeadCell className="dark:text-gray-100">
-                  Unidades
-                </TableHeadCell>
-                <TableHeadCell className="dark:text-gray-100">
+                <TableHeadCell>Unidades</TableHeadCell>
+                <TableHeadCell className="hidden lg:table-cell">
                   Inversión
                 </TableHeadCell>
-                <TableHeadCell className="dark:text-gray-100">
-                  Ingresos
-                </TableHeadCell>
-                <TableHeadCell className="dark:text-gray-100">
-                  Ganancia
-                </TableHeadCell>
+                <TableHeadCell>Ingresos</TableHeadCell>
+                <TableHeadCell>Ganancia</TableHeadCell>
               </TableRow>
             </TableHead>
-            <TableBody className="divide-y">
+
+            <TableBody>
               {filteredProducts.map((p) => (
-                <TableRow key={p.id} className="bg-white dark:bg-gray-800">
-                  <TableCell className="whitespace-nowrap font-medium text-gray-900 dark:text-gray-100">
+                <TableRow key={p.id}>
+                  <TableCell className="whitespace-nowrap font-semibold text-gray-900 dark:text-gray-100">
                     {p.product_name}
                   </TableCell>
-                  <TableCell className="dark:text-gray-300">
+                  <TableCell className="hidden sm:table-cell">
                     {formatCurrency(p.cost)}
                   </TableCell>
-                  <TableCell className="dark:text-gray-300">
-                    {formatCurrency(p.price)}
+                  <TableCell>{formatCurrency(p.price)}</TableCell>
+                  <TableCell className="hidden md:table-cell">
+                    {p.discount > 0 ? `${p.discount}%` : "—"}
                   </TableCell>
-                  <TableCell className="dark:text-gray-300">
-                    {p.discount > 0 ? `${p.discount}%` : "-"}
-                  </TableCell>
-                  <TableCell className="dark:text-gray-300">
-                    {p.units}
-                  </TableCell>
-                  <TableCell className="dark:text-gray-300">
+                  <TableCell>{p.units}</TableCell>
+                  <TableCell className="hidden lg:table-cell">
                     {formatCurrency(p.totalCost)}
                   </TableCell>
-                  <TableCell className="dark:text-gray-300">
-                    {formatCurrency(p.totalRevenue)}
-                  </TableCell>
+                  <TableCell>{formatCurrency(p.totalRevenue)}</TableCell>
                   <TableCell
-                    className={`font-medium ${
+                    className={`font-semibold ${
                       p.profit >= 0
-                        ? "text-green-600 dark:text-green-400"
-                        : "text-red-600 dark:text-red-400"
+                        ? "text-emerald-600 dark:text-emerald-300"
+                        : "text-rose-600 dark:text-rose-300"
                     }`}
                   >
                     {formatCurrency(p.profit)}
@@ -157,9 +136,9 @@ export const FinancialTab = () => {
                 </TableRow>
               ))}
             </TableBody>
-          </Table>
+          </DataTable>
         )}
-      </div>
+      </AnalyticsPanel>
     </div>
   );
 };

@@ -1,10 +1,18 @@
 import { z } from "zod";
 
+const emailField = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .email("El email no es válido")
+  .optional()
+  .or(z.literal(""));
+
 export const supplierCreateSchema = z.object({
-  name: z.string().min(1, "El nombre es obligatorio"),
-  phone: z.string().optional(),
-  email: z.string().email("El email no es válido").optional().or(z.literal("")),
-  address: z.string().optional(),
+  name: z.string().trim().min(1, "El nombre es obligatorio"),
+  phone: z.string().trim().optional(),
+  email: emailField,
+  address: z.string().trim().optional(),
 });
 
 export const supplierSchema = supplierCreateSchema.extend({

@@ -1,62 +1,53 @@
-import { useState } from "react";
-import { AnalyticsSelect } from "../AnalyticsSelect";
+import { useMemo } from "react";
 import { useAnalytics } from "../../../hooks/useAnalytics";
-import { MdAttachMoney, MdInventory } from "react-icons/md";
-import { TbChessQueenFilled } from "react-icons/tb";
-import { Stat } from "../../chart/Stat";
-import { AnalyticsProduct } from "../AnalyticsProduct";
-import { Mode, Period } from "../../../models/analytic";
+import { AnalyticsFilters } from "../../../models/analytic";
 import { formatCurrency } from "../../../helpers/formatCurrency";
+import { AnalyticsMetric } from "../AnalyticsMetric";
+import { AnalyticsProduct } from "../AnalyticsProduct";
 
-export const ProductAnalyticsTab = () => {
-  const [period, setPeriod] = useState<Period>("day");
-  const [mode, setMode] = useState<Mode>("period");
-  const [month, setMonth] = useState<number>(new Date().getMonth());
-  const [year, setYear] = useState<number>(new Date().getFullYear());
-  const [range, setRange] = useState<{ startDate: Date; endDate: Date }>();
+interface ProductAnalyticsTabProps {
+  filters: AnalyticsFilters;
+}
 
-  const {
-    totalStock,
-    // top5Products,
-    productsAnalytics,
-    totalIncome,
-  } = useAnalytics(period, mode, { month, year, range });
+export const ProductAnalyticsTab = ({ filters }: ProductAnalyticsTabProps) => {
+  const { totalStock, productsAnalytics, totalIncome } = useAnalytics(
+    filters.period,
+    filters.mode,
+    { month: filters.month, year: filters.year, range: filters.range }
+  );
+
+  const sortedProducts = useMemo(
+    () => [...productsAnalytics].sort((a, b) => b.units - a.units),
+    [productsAnalytics]
+  );
+  const topProduct = sortedProducts[0];
 
   return (
-    <>
-      <div className="flex justify-end">
-        <AnalyticsSelect
-          period={period}
-          onPeriodChange={setPeriod}
-          mode={mode}
-          onModeChange={setMode}
-          month={month}
-          year={year}
-          onMonthChange={setMonth}
-          onYearChange={setYear}
-          onRangeChange={setRange}
-        />
-      </div>
-
-      <div className="mt-4 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-        <Stat
-          title="Producto mas Vendido"
-          data={
-            productsAnalytics?.[0]?.product_name || "Sin datos de productos"
+    <div className="space-y-4">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+        <AnalyticsMetric
+          label="Producto más vendido"
+          value={topProduct?.product_name ?? "Sin datos"}
+          hint={
+            topProduct
+              ? `${topProduct.units} unidades vendidas`
+              : "Aún no hay ventas registradas"
           }
-          icon={TbChessQueenFilled}
+          tone="blue"
         />
-        <Stat title="Total de unidades" data={totalStock} icon={MdInventory} />
-        <Stat
-          title="Ingresos Totales"
-          data={formatCurrency(totalIncome)}
-          icon={MdAttachMoney}
+        <AnalyticsMetric
+          label="Total de unidades"
+          value={totalStock}
+          hint="Unidades vendidas en el período"
+        />
+        <AnalyticsMetric
+          label="Ingresos totales"
+          value={formatCurrency(totalIncome)}
+          hint="Monto vendido en el período"
         />
       </div>
 
-      <div className="mt-4">
-        <AnalyticsProduct products={productsAnalytics} />
-      </div>
-    </>
+      <AnalyticsProduct products={sortedProducts} />
+    </div>
   );
 };

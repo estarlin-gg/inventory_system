@@ -11,6 +11,9 @@ export interface SyncQueueEntry {
   data: unknown;
   timestamp: number;
   synced: boolean;
+  /** Número de intentos fallidos. Se usa para el backoff de reintentos. */
+  attempts?: number;
+  lastError?: string;
 }
 
 export interface AuthStore {

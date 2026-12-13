@@ -87,6 +87,9 @@ export const useProductQuery = () => {
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ["products"] });
       await queryClient.refetchQueries({ queryKey: ["products"] });
+      await queryClient.invalidateQueries({ queryKey: ["productSupplierPairs"] });
+      await queryClient.invalidateQueries({ queryKey: ["supplierProducts"] });
+      await queryClient.invalidateQueries({ queryKey: ["investments"] });
     },
   });
 

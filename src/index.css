@@ -1,8 +1,21 @@
 @import "tailwindcss";
-@plugin "flowbite-react/plugin/tailwindcss";
-@source "../.flowbite-react/class-list.json";
+@source "../node_modules/@material-tailwind/react";
 
 @custom-variant dark (&:where(.dark, .dark *));
+
+/* Material Design blue-gray palette (required by @material-tailwind/react) */
+@theme {
+  --color-blue-gray-50: #eceff1;
+  --color-blue-gray-100: #cfd8dc;
+  --color-blue-gray-200: #b0bec5;
+  --color-blue-gray-300: #90a4ae;
+  --color-blue-gray-400: #78909c;
+  --color-blue-gray-500: #607d8b;
+  --color-blue-gray-600: #546e7a;
+  --color-blue-gray-700: #455a64;
+  --color-blue-gray-800: #37474f;
+  --color-blue-gray-900: #263238;
+}
 
 @font-face {
   font-family: "MiFuente";

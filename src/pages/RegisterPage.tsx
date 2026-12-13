@@ -1,12 +1,23 @@
-import { Button, HelperText, Label, TextInput } from "flowbite-react";
+import { useState } from "react";
 import { useForm } from "react-hook-form";
-import { Credentials, credentialsSchema } from "../models/auth";
-import { zodResolver } from "@hookform/resolvers/zod";
 import { Link } from "react-router-dom";
+import { zodResolver } from "@hookform/resolvers/zod";
+import {
+  BiEnvelope,
+  BiHide,
+  BiLockAlt,
+  BiShow,
+  BiUser,
+} from "react-icons/bi";
+import { Credentials, credentialsSchema } from "../models/auth";
 import { useAuth } from "../hooks/useAuth";
 import { useStore } from "../store/store";
+import { AuthLayout } from "../components/auth/AuthLayout";
+import { Button } from "../components/ui/Button";
+import { TextInput } from "../components/ui/FormControls";
 
 export const RegisterPage = () => {
+  const [showPassword, setShowPassword] = useState(false);
   const {
     register,
     handleSubmit,
@@ -14,12 +25,12 @@ export const RegisterPage = () => {
     formState: { errors },
   } = useForm<Credentials>({ resolver: zodResolver(credentialsSchema) });
 
-  const { register: reg } = useAuth();
+  const { register: registerUser } = useAuth();
   const isLoading = useStore((s) => s.isLoading);
 
-  const OnSubmit = async (data: Credentials) => {
+  const onSubmit = async (data: Credentials) => {
     try {
-      const ok = await reg(data);
+      const ok = await registerUser(data);
 
       if (ok) {
         reset();
@@ -30,103 +41,79 @@ export const RegisterPage = () => {
   };
 
   return (
-    <section className="w-screen h-screen flex justify-center items-center  p-2  text-black  dark:bg-gray-900 dark:text-gray-100">
-      <div className="w-sm  flex flex-col gap-8 border-[0.5px] border-gray-200 dark:border-gray-800 rounded-xl p-4 md:w-md lg:p-8  shadow-xl dark:bg-gray-800">
-        <h2 className="text-3xl lg:text-4xl text-center font-semibold dark:text-white">
-          Regístrate
-        </h2>
-        <form
-          onSubmit={handleSubmit(OnSubmit)}
-          className="flex  flex-col gap-4"
-        >
-          <div>
-            <div className="mb-2 block">
-              <Label
-                htmlFor="userName"
-                className="text-black dark:text-gray-200"
-              >
-                Nombre
-              </Label>
-            </div>
-            <TextInput
-              id="userName"
-              type="text"
-              color={errors.userName ? "failure" : "gray"}
-              placeholder="Escribe tu nombre"
-              disabled={isLoading}
-              {...register("userName")}
-            />
-            <HelperText>
-              {errors.userName && (
-                <span className="text-red-400">{errors.userName.message}</span>
-              )}
-            </HelperText>
-          </div>
-          <div>
-            <div className="mb-2 block">
-              <Label htmlFor="email1" className="text-black dark:text-gray-200">
-                Correo electrónico
-              </Label>
-            </div>
-            <TextInput
-              id="email1"
-              type="email"
-              placeholder="example@example.com"
-              color={errors.email ? "failure" : "gray"}
-              disabled={isLoading}
-              {...register("email")}
-            />
-            <HelperText className="text-red-400">
-              {errors.email && (
-                <span className="text-red-400">{errors.email.message}</span>
-              )}
-            </HelperText>
-          </div>
-          <div>
-            <div className="mb-2 block">
-              <Label
-                htmlFor="password1"
-                className="text-black dark:text-gray-200"
-              >
-                Contraseña
-              </Label>
-            </div>
-            <TextInput
-              id="password1"
-              type="password"
-              placeholder="******"
-              color={errors.password ? "failure" : "gray"}
-              disabled={isLoading}
-              {...register("password")}
-            />
-            <HelperText className="text-red-400">
-              {errors.password && (
-                <span className="text-red-400">{errors.password.message}</span>
-              )}
-            </HelperText>
-          </div>
-
-          <div className="text-sm text-gray-300">
-            <span className="text-black dark:text-gray-200">
-              ¿Ya tienes cuenta?{" "}
-              <Link to={"/login"}>
-                <span className="text-blue-600 hover:text-blue-300 font-medium">
-                  Inicia sesión
-                </span>
-              </Link>
-            </span>
-          </div>
-
-          <Button
-            type="submit"
-            color="blue"
-            disabled={isLoading}
-            className="bg-blue-600 hover:bg-blue-700 focus:ring-4 focus:ring-blue-800 cursor-pointer"
+    <AuthLayout
+      title="Crea tu cuenta"
+      footer={
+        <p>
+          ¿Ya tienes una cuenta?{" "}
+          <Link
+            to="/login"
+            className="font-semibold text-blue-600 hover:text-blue-700 dark:text-blue-300 dark:hover:text-blue-200"
           >
-            {isLoading ? "Registrando..." : "Registrar"}
-          </Button>
-        </form>
-      </div>
-    </section>
+            Inicia sesión
+          </Link>
+        </p>
+      }
+    >
+      <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
+        <TextInput
+          id="userName"
+          type="text"
+          label="Nombre"
+          placeholder="Tu nombre completo"
+          icon={<BiUser />}
+          autoComplete="name"
+          disabled={isLoading}
+          error={errors.userName?.message}
+          {...register("userName")}
+        />
+
+        <TextInput
+          id="email1"
+          type="email"
+          label="Correo electrónico"
+          placeholder="tu@correo.com"
+          icon={<BiEnvelope />}
+          autoComplete="email"
+          disabled={isLoading}
+          error={errors.email?.message}
+          {...register("email")}
+        />
+
+        <TextInput
+          id="password1"
+          type={showPassword ? "text" : "password"}
+          label="Contraseña"
+          placeholder="Crea una contraseña segura"
+          icon={<BiLockAlt />}
+          autoComplete="new-password"
+          disabled={isLoading}
+          error={errors.password?.message}
+          trailing={
+            <button
+              type="button"
+              onClick={() => setShowPassword((value) => !value)}
+              aria-label={
+                showPassword ? "Ocultar contraseña" : "Mostrar contraseña"
+              }
+              className="grid h-7 w-7 place-items-center rounded-lg text-gray-400 transition hover:bg-gray-100 hover:text-gray-600 dark:hover:bg-gray-700 dark:hover:text-gray-200"
+            >
+              {showPassword ? <BiHide size={18} /> : <BiShow size={18} />}
+            </button>
+          }
+          {...register("password")}
+        />
+
+        <Button
+          type="submit"
+          size="lg"
+          fullWidth
+          loading={isLoading}
+          className="mt-2"
+        >
+          {isLoading ? "Registrando..." : "Crear cuenta"}
+        </Button>
+      </form>
+    </AuthLayout>
   );
 };

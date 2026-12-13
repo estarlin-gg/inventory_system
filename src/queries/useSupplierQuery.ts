@@ -40,6 +40,9 @@ export const useSupplierQuery = () => {
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ["suppliers"] });
       await queryClient.refetchQueries({ queryKey: ["suppliers"] });
+      await queryClient.invalidateQueries({ queryKey: ["supplierProducts"] });
+      await queryClient.invalidateQueries({ queryKey: ["productSupplierPairs"] });
+      await queryClient.invalidateQueries({ queryKey: ["investments"] });
     },
   });
 
@@ -59,6 +62,9 @@ export const useSupplierQuery = () => {
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ["suppliers"] });
       await queryClient.refetchQueries({ queryKey: ["suppliers"] });
+      await queryClient.invalidateQueries({ queryKey: ["supplierProducts"] });
+      await queryClient.invalidateQueries({ queryKey: ["productSupplierPairs"] });
+      await queryClient.invalidateQueries({ queryKey: ["investments"] });
     },
   });
 
@@ -78,6 +84,9 @@ export const useSupplierQuery = () => {
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ["suppliers"] });
       await queryClient.refetchQueries({ queryKey: ["suppliers"] });
+      await queryClient.invalidateQueries({ queryKey: ["supplierProducts"] });
+      await queryClient.invalidateQueries({ queryKey: ["productSupplierPairs"] });
+      await queryClient.invalidateQueries({ queryKey: ["investments"] });
     },
   });
 

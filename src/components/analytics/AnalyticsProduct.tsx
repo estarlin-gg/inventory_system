@@ -1,61 +1,104 @@
-import { Avatar, Card } from "flowbite-react";
 import { formatCurrency } from "../../helpers/formatCurrency";
 import { ProductAnalytics } from "../../models/analytic";
 import AnalyticsPieChart from "../chart/PieChart";
+import { getChartColor } from "../chart/chartColors";
+import { HiOutlineChartPie } from "react-icons/hi";
+import { EmptyState } from "../ui/DataTable";
+import { AnalyticsPanel } from "./AnalyticsPanel";
 
 interface Props {
   products: ProductAnalytics[];
 }
 
 export const AnalyticsProduct = ({ products = [] }: Props) => {
+  const maxUnits = products[0]?.units ?? 1;
+
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-5 gap-4 items-stretch">
-      <Card className="lg:col-span-2 h-full flex flex-col">
-        <div className="border-b pb-1 border-gray-300">
-          <h2 className="font-semibold text-lg">Top Productos más vendidos</h2>
-        </div>
+    <div className="grid grid-cols-1 gap-4 lg:grid-cols-5">
+      <AnalyticsPanel
+        title="Top productos más vendidos"
+        description="Ordenados por unidades vendidas"
+        className="lg:col-span-2"
+      >
+        {products.length === 0 ? (
+          <EmptyState
+            title="No hay datos disponibles"
+            description="Aún no hay ventas para este período."
+          />
+        ) : (
+          <ol className="space-y-3">
+            {products.map((p, index) => {
+              const color = getChartColor(index);
 
-        <div className="flex-1 gap-4 flex flex-col ">
-          {products.length === 0 && (
-            <div className="p-4 text-center text-gray-400">
-              No hay datos disponibles
-            </div>
-          )}
+              return (
+                <li
+                  key={p.id}
+                  className="rounded-lg border border-gray-100 p-3 dark:border-gray-700"
+                >
+                  <div className="flex items-center justify-between gap-3">
+                    <div className="flex min-w-0 items-center gap-3">
+                      <span
+                        className="grid h-7 w-7 shrink-0 place-items-center rounded-md text-xs font-semibold"
+                        style={{ backgroundColor: `${color}1a`, color }}
+                      >
+                        {index + 1}
+                      </span>
+                      <div className="min-w-0">
+                        <p className="truncate text-sm font-medium text-gray-900 dark:text-gray-100">
+                          {p.product_name}
+                        </p>
+                        <p className="text-xs text-gray-500 dark:text-gray-400">
+                          {p.units} unidades
+                        </p>
+                      </div>
+                    </div>
 
-          {products.map((p) => (
-            <div key={p.id} className="p-2 flex justify-between items-center border-b-1 border-gray-300  last:border-b-0 ">
-              <div className="flex items-center gap-4">
-                <Avatar rounded size="sm" img={p.image ?? undefined} />
-                <div className="flex flex-col">
-                  <span>{p.product_name}</span>
-                  <span className="text-xs dark:text-gray-400">
-                    {p.units} unidades
-                  </span>
-                </div>
-              </div>
+                    <span className="shrink-0 text-sm font-semibold text-gray-800 dark:text-gray-200">
+                      {formatCurrency(p.total)}
+                    </span>
+                  </div>
 
-              <div>
-                <span>{formatCurrency(p.total)}</span>
-              </div>
-            </div>
-          ))}
-        </div>
-      </Card>
+                  <div className="mt-2 h-1 overflow-hidden rounded-full bg-gray-100 dark:bg-gray-700">
+                    <div
+                      className="h-full rounded-full"
+                      style={{
+                        width: `${Math.max(4, (p.units / maxUnits) * 100)}%`,
+                        backgroundColor: color,
+                      }}
+                    />
+                  </div>
+                </li>
+              );
+            })}
+          </ol>
+        )}
+      </AnalyticsPanel>
 
-      <Card className="lg:col-span-3 h-full flex flex-col">
-        <div className="border-b pb-1 border-gray-300">
-          <h2 className="font-semibold text-lg">Distribución de ventas</h2>
-        </div>
-
-        <div className="flex-1 flex items-center justify-center">
+      <AnalyticsPanel
+        title="Distribución de ventas"
+        description="Participación por producto"
+        className="lg:col-span-3"
+        bodyClassName="flex items-center justify-center p-4"
+        actions={
+          <span className="grid h-8 w-8 place-items-center rounded-lg bg-blue-50 text-blue-600 dark:bg-blue-900/40 dark:text-blue-300">
+            <HiOutlineChartPie size={18} />
+          </span>
+        }
+      >
+        {products.length === 0 ? (
+          <EmptyState
+            title="No hay datos disponibles"
+            description="Aún no hay ventas para este período."
+          />
+        ) : (
           <AnalyticsPieChart
             data={products.map((p) => ({
               name: p.product_name,
               value: p.units,
             }))}
           />
-        </div>
-      </Card>
+        )}
+      </AnalyticsPanel>
     </div>
   );
 };
