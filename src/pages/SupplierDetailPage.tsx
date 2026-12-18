@@ -53,6 +53,21 @@ export const SupplierDetailPage = () => {
   const products = useMemo(() => supplierProductsQuery.data ?? [], [supplierProductsQuery.data]);
   const investments = useMemo(() => investmentsQuery.data ?? [], [investmentsQuery.data]);
   const allProducts = useMemo(() => productsQuery.data ?? [], [productsQuery.data]);
+
+  const avgInvestmentCostByProduct = useMemo(() => {
+    const totals = new Map<number, { qty: number; cost: number }>();
+    investments.forEach((inv) => {
+      const current = totals.get(inv.product_id) ?? { qty: 0, cost: 0 };
+      current.qty += inv.quantity;
+      current.cost += inv.total_cost;
+      totals.set(inv.product_id, current);
+    });
+    const result = new Map<number, number>();
+    totals.forEach((value, productId) => {
+      if (value.qty > 0) result.set(productId, value.cost / value.qty);
+    });
+    return result;
+  }, [investments]);
   const [activeTab, setActiveTab] = useState("products");
   const [search, setSearch] = useState("");
   const [addProductId, setAddProductId] = useState<number | "">("");

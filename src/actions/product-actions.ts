@@ -5,6 +5,15 @@ import { ProductCreate } from "../models/product";
 import { queryClient } from "../queries/queryClient";
 import { useStore } from "../store/store";
 
+const getErrorMessage = (err: unknown, fallback: string): string => {
+  if (err instanceof Error && err.message.trim()) return err.message;
+  if (typeof err === "object" && err !== null && "message" in err) {
+    const message = (err as { message?: unknown }).message;
+    if (typeof message === "string" && message.trim()) return message;
+  }
+  return fallback;
+};
+
 export const useProductActions = () => {
   const {
     productsQuery,
@@ -20,12 +29,16 @@ export const useProductActions = () => {
     try {
       const created = await createProductMutation.mutateAsync(data);
       await queryClient.invalidateQueries({ queryKey: ["products"] });
-      Swal.fire("Éxito", "Producto creado correctamente", "success");
+      Swal.fire("Success", "Product created successfully.", "success");
       onSuccess?.();
       return created;
     } catch (err) {
-      Swal.fire("Error", "No se pudo crear el producto", "error");
-      console.error(err);
+      console.error("Error creating product:", err);
+      Swal.fire(
+        "Error",
+        getErrorMessage(err, "The product could not be created."),
+        "error"
+      );
     } finally {
       setLoading(false);
     }
@@ -37,12 +50,16 @@ export const useProductActions = () => {
     try {
       const updated = await updateProductMutation.mutateAsync({ id, p });
       await queryClient.invalidateQueries({ queryKey: ["products"] });
-      Swal.fire("Éxito", "Producto actualizado correctamente", "success");
+      Swal.fire("Success", "Product updated successfully.", "success");
       onSuccess?.();
       return updated;
     } catch (err) {
-      Swal.fire("Error", "No se pudo actualizar el producto", "error");
-      console.error("ERROR AL ACTUALIZAR", err);
+      console.error("Error updating product:", err);
+      Swal.fire(
+        "Error",
+        getErrorMessage(err, "The product could not be updated."),
+        "error"
+      );
     } finally {
       setLoading(false);
     }
@@ -54,10 +71,14 @@ export const useProductActions = () => {
     try {
       await deleteProductMutation.mutateAsync(id);
       await queryClient.invalidateQueries({ queryKey: ["products"] });
-      Swal.fire("Éxito", "Producto eliminado correctamente", "success");
+      Swal.fire("Success", "Product deleted successfully.", "success");
     } catch (err) {
-      Swal.fire("Error", "No se pudo eliminar el producto", "error");
-      console.error(err);
+      console.error("Error deleting product:", err);
+      Swal.fire(
+        "Error",
+        getErrorMessage(err, "The product could not be deleted."),
+        "error"
+      );
     } finally {
       setLoading(false);
     }

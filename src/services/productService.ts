@@ -7,9 +7,19 @@ import {
 } from "../models/product";
 
 const getCurrentUserId = async (): Promise<string> => {
-  const { data: { user }, error } = await supabase.auth.getUser();
-  if (error || !user) throw new Error("No hay usuario autenticado");
+  const {
+    data: { user },
+    error,
+  } = await supabase.auth.getUser();
+  if (error || !user) throw new Error("No authenticated user found.");
   return user.id;
+};
+
+const isMissingUserIdColumnError = (error: unknown): boolean => {
+  if (typeof error !== "object" || error === null) return false;
+  const code = (error as { code?: unknown }).code;
+  const message = String((error as { message?: unknown }).message ?? "");
+  return code === "42703" && message.includes("user_id");
 };
 
 const clampDiscount = (discount?: number | null): number => {
@@ -29,33 +39,50 @@ const normalizeProduct = (product: Product): Product => ({
 
 const getProducts = async (): Promise<Product[]> => {
   const userId = await getCurrentUserId();
-  const { data, error } = await supabase
+  const scoped = await supabase
     .from("products")
     .select("*")
     .eq("user_id", userId);
-  if (error) throw error;
-  return ((data ?? []) as Product[]).map(normalizeProduct);
+
+  if (!scoped.error) {
+    return ((scoped.data ?? []) as Product[]).map(normalizeProduct);
+  }
+
+  if (!isMissingUserIdColumnError(scoped.error)) throw scoped.error;
+
+  const fallback = await supabase.from("products").select("*");
+  if (fallback.error) throw fallback.error;
+  return ((fallback.data ?? []) as Product[]).map(normalizeProduct);
 };
 
 const createProduct = async (p: ProductCreate): Promise<Product> => {
   const userId = await getCurrentUserId();
   const discount = clampDiscount(p.discount);
 
-  // `final_price` no se envía: lo calcula el servidor (columna generada o
-  // trigger de la migración). Escribirlo falla si la columna es generada.
-  const { data, error } = await supabase
+  // `final_price` is server-managed (generated column or trigger).
+  const basePayload = {
+    ...p,
+    product_name: p.product_name.trim(),
+    description: p.description?.trim() || null,
+    discount,
+  };
+
+  const scoped = await supabase
     .from("products")
-    .insert({
-      ...p,
-      product_name: p.product_name.trim(),
-      description: p.description?.trim() || null,
-      discount,
-      user_id: userId,
-    })
+    .insert({ ...basePayload, user_id: userId })
     .select()
     .single();
-  if (error) throw error;
-  return normalizeProduct(data as Product);
+
+  if (!scoped.error) return normalizeProduct(scoped.data as Product);
+  if (!isMissingUserIdColumnError(scoped.error)) throw scoped.error;
+
+  const fallback = await supabase
+    .from("products")
+    .insert(basePayload)
+    .select()
+    .single();
+  if (fallback.error) throw fallback.error;
+  return normalizeProduct(fallback.data as Product);
 };
 
 const updateProduct = async (
@@ -73,56 +100,96 @@ const updateProduct = async (
   if (p.stock !== undefined) payload.stock = p.stock;
   if (p.discount !== undefined) payload.discount = clampDiscount(p.discount);
 
-  const { data, error } = await supabase
+  const scoped = await supabase
     .from("products")
     .update(payload)
     .eq("product_id", id)
     .eq("user_id", userId)
     .select()
     .maybeSingle();
-  if (error) throw error;
-  if (!data) throw new Error("Producto no encontrado");
-  return normalizeProduct(data as Product);
+
+  if (!scoped.error) {
+    if (!scoped.data) throw new Error("Product not found.");
+    return normalizeProduct(scoped.data as Product);
+  }
+
+  if (!isMissingUserIdColumnError(scoped.error)) throw scoped.error;
+
+  const fallback = await supabase
+    .from("products")
+    .update(payload)
+    .eq("product_id", id)
+    .select()
+    .maybeSingle();
+  if (fallback.error) throw fallback.error;
+  if (!fallback.data) throw new Error("Product not found.");
+  return normalizeProduct(fallback.data as Product);
 };
 
 const deleteProduct = async (id: number): Promise<void> => {
   const userId = await getCurrentUserId();
 
-  // Limpiar relaciones operativas antes de borrar el producto para evitar
-  // registros huérfanos o errores de llave foránea.
+  // Clean operational relations before deleting the product.
   const { error: linkError } = await supabase
     .from("product_suppliers")
     .delete()
     .eq("product_id", id);
   if (linkError) throw linkError;
 
-  const { error: investmentError } = await supabase
+  const invScoped = await supabase
     .from("investments")
     .delete()
     .eq("product_id", id)
     .eq("user_id", userId);
-  if (investmentError) throw investmentError;
+  if (invScoped.error && !isMissingUserIdColumnError(invScoped.error)) {
+    throw invScoped.error;
+  }
+  if (invScoped.error && isMissingUserIdColumnError(invScoped.error)) {
+    const invFallback = await supabase
+      .from("investments")
+      .delete()
+      .eq("product_id", id);
+    if (invFallback.error) throw invFallback.error;
+  }
 
-  const { error } = await supabase
+  const scoped = await supabase
     .from("products")
     .delete()
     .eq("product_id", id)
     .eq("user_id", userId);
-  if (error) throw error;
+  if (!scoped.error) return;
+  if (!isMissingUserIdColumnError(scoped.error)) throw scoped.error;
+
+  const fallback = await supabase
+    .from("products")
+    .delete()
+    .eq("product_id", id);
+  if (fallback.error) throw fallback.error;
 };
 
 const assertProductOwnership = async (
   productId: number,
   userId: string
 ): Promise<void> => {
-  const { data, error } = await supabase
+  const scoped = await supabase
     .from("products")
     .select("product_id")
     .eq("product_id", productId)
     .eq("user_id", userId)
     .maybeSingle();
-  if (error) throw error;
-  if (!data) throw new Error("Producto no encontrado");
+  if (!scoped.error) {
+    if (!scoped.data) throw new Error("Product not found.");
+    return;
+  }
+  if (!isMissingUserIdColumnError(scoped.error)) throw scoped.error;
+
+  const fallback = await supabase
+    .from("products")
+    .select("product_id")
+    .eq("product_id", productId)
+    .maybeSingle();
+  if (fallback.error) throw fallback.error;
+  if (!fallback.data) throw new Error("Product not found.");
 };
 
 const addProductToSupplier = async (
@@ -197,16 +264,27 @@ const getAllProductSupplierPairs = async (): Promise<
 > => {
   const userId = await getCurrentUserId();
 
-  // La tabla puente no tiene user_id: se filtra por los productos del usuario.
-  const { data: userProducts, error: productsError } = await supabase
+  // product_suppliers has no user_id: scope through the user's products.
+  const scoped = await supabase
     .from("products")
     .select("product_id")
     .eq("user_id", userId);
-  if (productsError) throw productsError;
 
-  const productIds = (userProducts ?? []).map(
-    (row: { product_id: number }) => row.product_id
-  );
+  let productIds: number[] = [];
+  if (!scoped.error) {
+    productIds = (scoped.data ?? []).map(
+      (row: { product_id: number }) => row.product_id
+    );
+  } else if (isMissingUserIdColumnError(scoped.error)) {
+    const fallback = await supabase.from("products").select("product_id");
+    if (fallback.error) throw fallback.error;
+    productIds = (fallback.data ?? []).map(
+      (row: { product_id: number }) => row.product_id
+    );
+  } else {
+    throw scoped.error;
+  }
+
   if (productIds.length === 0) return [];
 
   const { data, error } = await supabase

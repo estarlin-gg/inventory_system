@@ -10,9 +10,16 @@ import { formatCurrency } from "../../helpers/formatCurrency";
 import { getEffectiveUnitPrice } from "../../helpers/productPricing";
 import { Button } from "../ui/Button";
 
+export interface ProductSupplierBreakdown {
+  supplier_id: number;
+  supplier_name: string;
+  stock: number;
+}
+
 interface ProductCardProps {
   product: Product | SalesProduct;
   type: "sale" | "edit";
+  supplierBreakdown?: ProductSupplierBreakdown[];
 }
 
 const getStockTone = (stock: number) => {
@@ -25,7 +32,7 @@ const getStockTone = (stock: number) => {
   return "bg-emerald-50 text-emerald-600 dark:bg-emerald-500/15 dark:text-emerald-300";
 };
 
-export const ProductCard = ({ product, type }: ProductCardProps) => {
+export const ProductCard = ({ product, type, supplierBreakdown = [] }: ProductCardProps) => {
   const addShopList = useStore((s) => s.addShoppinList);
   const { handleDeleteProduct } = useProductActions();
   const navigate = useNavigate();
@@ -34,6 +41,11 @@ export const ProductCard = ({ product, type }: ProductCardProps) => {
   const unitPrice = getEffectiveUnitPrice(product);
   const hasDiscount = (product.discount ?? 0) > 0;
   const stockTone = getStockTone(product.stock);
+  const visibleBreakdown = supplierBreakdown.filter((entry) => entry.stock > 0);
+  const unassignedStock = Math.max(
+    0,
+    product.stock - visibleBreakdown.reduce((sum, entry) => sum + entry.stock, 0)
+  );
 
   const handleView = () => {
     Swal.fire({
@@ -84,6 +96,37 @@ export const ProductCard = ({ product, type }: ProductCardProps) => {
         <p className="mt-3 line-clamp-2 text-sm text-gray-500 dark:text-gray-400">
           {product.description}
         </p>
+      )}
+
+      {visibleBreakdown.length > 0 && (
+        <div className="mt-3 rounded-md border border-gray-200 bg-gray-50 p-3 dark:border-gray-700 dark:bg-gray-900/40">
+          <p className="text-[11px] font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">
+            Stock by supplier
+          </p>
+          <div className="mt-2 space-y-1.5">
+            {visibleBreakdown.map((entry) => (
+              <div
+                key={entry.supplier_id}
+                className="flex items-center justify-between gap-3 text-xs"
+              >
+                <span className="min-w-0 truncate text-gray-600 dark:text-gray-300">
+                  {entry.supplier_name}
+                </span>
+                <span className="shrink-0 font-semibold text-gray-900 dark:text-white">
+                  {entry.stock}
+                </span>
+              </div>
+            ))}
+            {unassignedStock > 0 && (
+              <div className="flex items-center justify-between gap-3 border-t border-dashed border-gray-200 pt-1.5 text-xs dark:border-gray-700">
+                <span className="text-gray-500 dark:text-gray-400">Unassigned</span>
+                <span className="font-semibold text-gray-900 dark:text-white">
+                  {unassignedStock}
+                </span>
+              </div>
+            )}
+          </div>
+        </div>
       )}
 
       <div className="mt-4 flex flex-wrap items-baseline gap-2 border-t border-gray-200 pt-4 dark:border-gray-700">
