@@ -88,6 +88,9 @@ export const SupplierAnalyticsTab = ({
                   Ingresos
                 </TableHeadCell>
                 <TableHeadCell>Ganancia</TableHeadCell>
+                <TableHeadCell className="hidden lg:table-cell">
+                  Margen
+                </TableHeadCell>
                 <TableHeadCell className="text-right">
                   <span className="sr-only">Acciones</span>
                 </TableHeadCell>
@@ -121,6 +124,15 @@ export const SupplierAnalyticsTab = ({
                     }`}
                   >
                     {formatCurrency(s.profit)}
+                  </TableCell>
+                  <TableCell
+                    className={`hidden font-semibold lg:table-cell ${
+                      s.profitMargin >= 0
+                        ? "text-emerald-600 dark:text-emerald-300"
+                        : "text-rose-600 dark:text-rose-300"
+                    }`}
+                  >
+                    {s.profitMargin.toFixed(1)}%
                   </TableCell>
                   <TableCell className="text-right">
                     <Button

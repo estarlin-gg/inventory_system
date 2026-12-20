@@ -4,10 +4,16 @@ export interface PricedProduct {
   final_price?: number | null;
 }
 
-const clampDiscount = (discount: unknown): number => {
+export const clampDiscount = (discount: unknown): number => {
   const value = Number(discount ?? 0);
   if (!Number.isFinite(value)) return 0;
   return Math.min(Math.max(value, 0), 100);
+};
+
+/** Currency values are stored and displayed with cent precision. */
+export const roundMoney = (value: number): number => {
+  if (!Number.isFinite(value)) return 0;
+  return Math.round((value + Number.EPSILON) * 100) / 100;
 };
 
 /**
@@ -28,7 +34,7 @@ export const computeFinalPrice = (
       ? safePrice - safePrice * (discountPct / 100)
       : safePrice;
 
-  return Math.max(0, finalPrice);
+  return Math.max(0, roundMoney(finalPrice));
 };
 
 /**
@@ -41,8 +47,43 @@ export const getEffectiveUnitPrice = (product: PricedProduct): number => {
 
   if (!Number.isFinite(price)) {
     const fallback = Number(product.final_price);
-    return Number.isFinite(fallback) ? Math.max(0, fallback) : 0;
+    return Number.isFinite(fallback) ? Math.max(0, roundMoney(fallback)) : 0;
   }
 
   return computeFinalPrice(price, product.discount);
+};
+
+export interface PriceBreakdown {
+  listPrice: number;
+  discountPct: number;
+  unitPrice: number;
+  unitCost: number;
+  margin: number;
+  marginPct: number;
+  isBelowCost: boolean;
+}
+
+/**
+ * Discounted sale price compared with the real acquisition cost.
+ * `unitCost` should come from supplier investments when available.
+ */
+export const getPriceBreakdown = (
+  product: PricedProduct,
+  unitCost?: number | null
+): PriceBreakdown => {
+  const price = Number(product.price);
+  const unitPrice = getEffectiveUnitPrice(product);
+  const cost = Number(unitCost ?? 0);
+  const safeCost = Number.isFinite(cost) ? Math.max(0, cost) : 0;
+  const margin = roundMoney(unitPrice - safeCost);
+
+  return {
+    listPrice: Number.isFinite(price) ? Math.max(0, price) : 0,
+    discountPct: clampDiscount(product.discount),
+    unitPrice,
+    unitCost: roundMoney(safeCost),
+    margin,
+    marginPct: unitPrice > 0 ? (margin / unitPrice) * 100 : 0,
+    isBelowCost: safeCost > 0 && margin < 0,
+  };
 };

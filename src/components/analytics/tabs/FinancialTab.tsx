@@ -103,6 +103,7 @@ export const FinancialTab = ({ filters }: FinancialTabProps) => {
                 </TableHeadCell>
                 <TableHeadCell>Ingresos</TableHeadCell>
                 <TableHeadCell>Ganancia</TableHeadCell>
+                <TableHeadCell>Margen</TableHeadCell>
               </TableRow>
             </TableHead>
 
@@ -132,6 +133,15 @@ export const FinancialTab = ({ filters }: FinancialTabProps) => {
                     }`}
                   >
                     {formatCurrency(p.profit)}
+                  </TableCell>
+                  <TableCell
+                    className={`font-semibold ${
+                      p.profitMargin >= 0
+                        ? "text-emerald-600 dark:text-emerald-300"
+                        : "text-rose-600 dark:text-rose-300"
+                    }`}
+                  >
+                    {p.profitMargin.toFixed(1)}%
                   </TableCell>
                 </TableRow>
               ))}

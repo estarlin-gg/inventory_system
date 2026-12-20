@@ -2,7 +2,12 @@ import { useMemo } from "react";
 import { useStore } from "../store/store";
 import { Mode, Period, Range } from "../models/analytic";
 import { useSupplierQuery } from "../queries/useSupplierQuery";
+import { useInvestmentQuery } from "../queries/useInvestmentQuery";
 import { productService } from "../services/productService";
+import {
+  buildSupplierCostMap,
+  getSupplierUnitCost,
+} from "../helpers/supplierCost";
 import { useQuery } from "@tanstack/react-query";
 import {
   isSameDay,
@@ -22,6 +27,7 @@ export interface SupplierAnalytics {
   totalUnits: number;
   inventoryInvestment: number;
   totalStock: number;
+  profitMargin: number;
 }
 
 export const useSupplierAnalytics = (
@@ -36,7 +42,12 @@ export const useSupplierAnalytics = (
   const sales = useStore((s) => s.sales);
   const products = useStore((s) => s.products);
   const { suppliersQuery } = useSupplierQuery();
+  const { investmentsQuery } = useInvestmentQuery();
   const suppliers = useMemo(() => suppliersQuery.data ?? [], [suppliersQuery.data]);
+  const supplierCosts = useMemo(
+    () => buildSupplierCostMap(investmentsQuery.data ?? []),
+    [investmentsQuery.data]
+  );
 
   const pairsQuery = useQuery({
     queryKey: ["productSupplierPairs"],
@@ -169,7 +180,13 @@ export const useSupplierAnalytics = (
       links.forEach((link, index) => {
         const entry = ensureSupplier(link.supplier_id);
         const stock = stockedShares[index] ?? 0;
-        entry.inventoryInvestment += (p.cost ?? 0) * stock;
+        const unitCost = getSupplierUnitCost(
+          supplierCosts,
+          p.product_id,
+          link.supplier_id,
+          p.cost ?? 0
+        );
+        entry.inventoryInvestment += unitCost * stock;
         entry.totalStock += stock;
         entry.productsSet.add(p.product_id);
       });
@@ -189,7 +206,8 @@ export const useSupplierAnalytics = (
 
         const saleCost = Number(sp.cost ?? 0);
         const currentCost = productCostMap.get(sp.product_id) ?? 0;
-        const effectiveCost = saleCost > 0 ? saleCost : currentCost;
+        const fallbackCost = saleCost > 0 ? saleCost : currentCost;
+        // Sale prices already include the discount applied in the cart.
         const unitRevenue = Number(sp.price) || 0;
 
         links.forEach((link, index) => {
@@ -197,7 +215,13 @@ export const useSupplierAnalytics = (
           if (quantity <= 0) return;
 
           const entry = ensureSupplier(link.supplier_id);
-          entry.totalInvestment += effectiveCost * quantity;
+          const unitCost = getSupplierUnitCost(
+            supplierCosts,
+            sp.product_id,
+            link.supplier_id,
+            fallbackCost
+          );
+          entry.totalInvestment += unitCost * quantity;
           entry.totalRevenue += unitRevenue * quantity;
           entry.productsSet.add(sp.product_id);
           entry.totalUnits += quantity;
@@ -212,13 +236,17 @@ export const useSupplierAnalytics = (
         totalInvestment: data.totalInvestment,
         totalRevenue: data.totalRevenue,
         profit: data.totalRevenue - data.totalInvestment,
+        profitMargin:
+          data.totalRevenue > 0
+            ? ((data.totalRevenue - data.totalInvestment) / data.totalRevenue) * 100
+            : 0,
         productsBought: data.productsSet.size,
         totalUnits: data.totalUnits,
         inventoryInvestment: data.inventoryInvestment,
         totalStock: data.totalStock,
       }))
       .sort((a, b) => b.inventoryInvestment - a.inventoryInvestment);
-  }, [filteredSales, products, suppliers, productToSuppliers]);
+  }, [filteredSales, products, suppliers, productToSuppliers, supplierCosts]);
 
   const totalInvestment = supplierAnalytics.reduce(
     (sum, s) => sum + s.totalInvestment,

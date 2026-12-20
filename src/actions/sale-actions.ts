@@ -5,12 +5,16 @@ import { queryClient } from "../queries/queryClient";
 import { Sale } from "../models/sale";
 import { toast } from "react-toastify";
 import { networkService } from "../services/offline";
+import { useInvestmentQuery } from "../queries/useInvestmentQuery";
+import { buildSupplierCostMap, getProductUnitCost } from "../helpers/supplierCost";
 
 export const useSaleActions = () => {
   const { saleQuery, createSaleMutation } = useSaleQuery();
+  const { investmentsQuery } = useInvestmentQuery();
   const resetSaleDetail = useStore((s) => s.resetSaleDetail);
   const setLoading = useStore((s) => s.setLoading);
   const products = useStore((s) => s.products);
+  const supplierCosts = buildSupplierCostMap(investmentsQuery.data ?? []);
 
 
   const handleCreateSale = (sale: Sale) => {
@@ -33,9 +37,27 @@ export const useSaleActions = () => {
       }
     }
 
+    // Store the real supplier-backed cost on each sale line so profit
+    // reports do not silently fall back to a stale product cost.
+    const saleWithCosts: Sale = {
+      ...sale,
+      sale_products: sale.sale_products.map((item) => {
+        const productCost =
+          products.find((p) => p.product_id === item.product_id)?.cost ?? 0;
+        return {
+          ...item,
+          cost: getProductUnitCost(
+            supplierCosts,
+            item.product_id,
+            item.cost ?? productCost
+          ),
+        };
+      }),
+    };
+
     setLoading(true);
 
-    createSaleMutation.mutate(sale, {
+    createSaleMutation.mutate(saleWithCosts, {
       onSuccess: async () => {
         await queryClient.invalidateQueries({ queryKey: ["sales"] });
         await queryClient.invalidateQueries({ queryKey: ["products"] });

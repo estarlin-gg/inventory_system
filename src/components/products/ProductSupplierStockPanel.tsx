@@ -12,6 +12,11 @@ import {
   TableRow,
 } from "../ui/DataTable";
 import { formatCurrency } from "../../helpers/formatCurrency";
+import { getPriceBreakdown } from "../../helpers/productPricing";
+import {
+  buildSupplierCostMap,
+  getSupplierUnitCost,
+} from "../../helpers/supplierCost";
 import { useProductSupplierPairsQuery } from "../../queries/useProductSupplierPairsQuery";
 import { useSupplierQuery } from "../../queries/useSupplierQuery";
 import { useInvestmentQuery } from "../../queries/useInvestmentQuery";
@@ -27,6 +32,8 @@ interface SupplierStockRow {
   stock: number;
   unitCost: number;
   salePrice: number;
+  margin: number;
+  marginPct: number;
 }
 
 export const ProductSupplierStockPanel = ({
@@ -51,22 +58,10 @@ export const ProductSupplierStockPanel = ({
     return map;
   }, [products]);
 
-  // Average unit cost actually paid to each supplier for each product.
-  const unitCosts = useMemo(() => {
-    const totals = new Map<string, { cost: number; quantity: number }>();
-    (investmentsQuery.data ?? []).forEach((investment) => {
-      const key = `${investment.product_id}:${investment.supplier_id}`;
-      const current = totals.get(key) ?? { cost: 0, quantity: 0 };
-      current.cost += Number(investment.total_cost) || 0;
-      current.quantity += Number(investment.quantity) || 0;
-      totals.set(key, current);
-    });
-    const result = new Map<string, number>();
-    totals.forEach((value, key) => {
-      if (value.quantity > 0) result.set(key, value.cost / value.quantity);
-    });
-    return result;
-  }, [investmentsQuery.data]);
+  const supplierCosts = useMemo(
+    () => buildSupplierCostMap(investmentsQuery.data ?? []),
+    [investmentsQuery.data]
+  );
 
   const rows = useMemo<SupplierStockRow[]>(() => {
     return pairs
@@ -75,21 +70,33 @@ export const ProductSupplierStockPanel = ({
         if (!product) return null;
 
         const fallbackCost = Number(product.cost) || 0;
-        const costKey = `${pair.product_id}:${pair.supplier_id}`;
+        const unitCost = getSupplierUnitCost(
+          supplierCosts,
+          pair.product_id,
+          pair.supplier_id,
+          fallbackCost
+        );
+        const breakdown = getPriceBreakdown(product, unitCost);
 
         return {
-          key: costKey,
+          key: `${pair.product_id}:${pair.supplier_id}`,
           product_name: product.product_name,
           supplier_name:
             supplierNames.get(pair.supplier_id) ?? `Supplier #${pair.supplier_id}`,
           stock: Math.max(0, Number(pair.stock) || 0),
-          unitCost: unitCosts.get(costKey) ?? fallbackCost,
-          salePrice: Number(product.final_price) || 0,
+          unitCost: breakdown.unitCost,
+          salePrice: breakdown.unitPrice,
+          margin: breakdown.margin,
+          marginPct: breakdown.marginPct,
         };
       })
       .filter((row): row is SupplierStockRow => row !== null)
-      .sort((a, b) => a.product_name.localeCompare(b.product_name) || a.supplier_name.localeCompare(b.supplier_name));
-  }, [pairs, productsById, supplierNames, unitCosts]);
+      .sort(
+        (a, b) =>
+          a.product_name.localeCompare(b.product_name) ||
+          a.supplier_name.localeCompare(b.supplier_name)
+      );
+  }, [pairs, productsById, supplierNames, supplierCosts]);
 
   return (
     <section className="space-y-3">
@@ -114,7 +121,8 @@ export const ProductSupplierStockPanel = ({
                   <TableHeadCell>Supplier</TableHeadCell>
                   <TableHeadCell>Remaining stock</TableHeadCell>
                   <TableHeadCell>Unit cost</TableHeadCell>
-                  <TableHeadCell>Sale price</TableHeadCell>
+                  <TableHeadCell>Discounted price</TableHeadCell>
+                  <TableHeadCell>Margin / unit</TableHeadCell>
                   <TableHeadCell>Stock value</TableHeadCell>
                 </TableRow>
               </TableHead>
@@ -128,6 +136,18 @@ export const ProductSupplierStockPanel = ({
                     <TableCell>{row.stock}</TableCell>
                     <TableCell>{formatCurrency(row.unitCost)}</TableCell>
                     <TableCell>{formatCurrency(row.salePrice)}</TableCell>
+                    <TableCell
+                      className={`font-semibold ${
+                        row.margin >= 0
+                          ? "text-emerald-600 dark:text-emerald-300"
+                          : "text-rose-600 dark:text-rose-300"
+                      }`}
+                    >
+                      {formatCurrency(row.margin)}
+                      <span className="ml-1 text-xs font-normal">
+                        ({row.marginPct.toFixed(1)}%)
+                      </span>
+                    </TableCell>
                     <TableCell className="font-semibold">
                       {formatCurrency(row.stock * row.unitCost)}
                     </TableCell>

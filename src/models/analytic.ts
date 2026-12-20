@@ -57,6 +57,7 @@ export interface ProductFinancial {
   totalRevenue: number;
   totalCost: number;
   profit: number;
+  profitMargin: number;
 }
 
 export interface FullAnalyticsResponse {

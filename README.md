@@ -9,7 +9,9 @@ Aplicación de gestión de inventario desarrollada con React + TypeScript, Supab
 - Control de stock con validación en tiempo real
 - Asociación de productos a proveedores
 - Costo y precio de venta por producto
-- Descuentos por unidad
+- Descuentos por unidad con vista previa del precio final y margen
+- Costo real por proveedor (promedio ponderado de inversiones) y alerta cuando
+  el descuento deja el precio por debajo del costo
 
 ### Gestión de Ventas
 - Registro de ventas con múltiples productos
@@ -24,8 +26,9 @@ Aplicación de gestión de inventario desarrollada con React + TypeScript, Supab
 
 ### Analytics
 - Dashboard general con métricas de ventas, ingresos y ganancias
-- Análisis financiero por producto (costo, precio, ganancia, ROI)
-- Análisis por proveedor (inversión, revenue, profit)
+- Análisis financiero por producto (costo, precio, ganancia, margen)
+- Análisis por proveedor (inversión, ingresos, ganancia y margen calculados
+  con el costo real de cada proveedor)
 - Filtros por rango de fechas y búsqueda
 
 ### Offline-First

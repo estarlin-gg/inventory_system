@@ -25,6 +25,11 @@ import { useProductQuery } from "../queries/useProductQuery";
 import { useHistoryQuery } from "../queries/useHistoryQuery";
 import { InvestmentForm } from "../components/suppliers/InvestmentForm";
 import { formatCurrency } from "../helpers/formatCurrency";
+import { getPriceBreakdown } from "../helpers/productPricing";
+import {
+  buildSupplierCostMap,
+  getSupplierUnitCost,
+} from "../helpers/supplierCost";
 import { useStore } from "../store/store";
 import { useMemo, useState } from "react";
 import { format } from "date-fns";
@@ -54,20 +59,13 @@ export const SupplierDetailPage = () => {
   const investments = useMemo(() => investmentsQuery.data ?? [], [investmentsQuery.data]);
   const allProducts = useMemo(() => productsQuery.data ?? [], [productsQuery.data]);
 
-  const avgInvestmentCostByProduct = useMemo(() => {
-    const totals = new Map<number, { qty: number; cost: number }>();
-    investments.forEach((inv) => {
-      const current = totals.get(inv.product_id) ?? { qty: 0, cost: 0 };
-      current.qty += inv.quantity;
-      current.cost += inv.total_cost;
-      totals.set(inv.product_id, current);
-    });
-    const result = new Map<number, number>();
-    totals.forEach((value, productId) => {
-      if (value.qty > 0) result.set(productId, value.cost / value.qty);
-    });
-    return result;
-  }, [investments]);
+  // Investments store the real price paid per supplier/product. That is the
+  // cost to use for margins, not the generic `products.cost` value.
+  const supplierCosts = useMemo(
+    () => buildSupplierCostMap(investments),
+    [investments]
+  );
+
   const [activeTab, setActiveTab] = useState("products");
   const [search, setSearch] = useState("");
   const [addProductId, setAddProductId] = useState<number | "">("");
@@ -78,8 +76,20 @@ export const SupplierDetailPage = () => {
   }, [allProducts, products]);
 
   const inventoryValue = useMemo(
-    () => products.reduce((sum, p) => sum + p.cost * p.supplier_stock, 0),
-    [products]
+    () =>
+      products.reduce(
+        (sum, p) =>
+          sum +
+          getSupplierUnitCost(
+            supplierCosts,
+            p.product_id,
+            supplierId,
+            p.cost
+          ) *
+            p.supplier_stock,
+        0
+      ),
+    [products, supplierCosts, supplierId]
   );
 
   const totalInvested = useMemo(
@@ -103,9 +113,14 @@ export const SupplierDetailPage = () => {
 
   const allProductCostMap = useMemo(() => {
     const map = new Map<number, number>();
-    allProducts.forEach((p) => map.set(p.product_id, p.cost));
+    allProducts.forEach((p) =>
+      map.set(
+        p.product_id,
+        getSupplierUnitCost(supplierCosts, p.product_id, supplierId, p.cost)
+      )
+    );
     return map;
-  }, [allProducts]);
+  }, [allProducts, supplierCosts, supplierId]);
 
   const stats = useMemo(() => {
     let totalInvestment = 0;
@@ -115,8 +130,8 @@ export const SupplierDetailPage = () => {
       sale.sale_products.forEach((sp) => {
         if (supplierProductIds.has(sp.product_id)) {
           const saleCost = sp.cost ?? 0;
-          const currentCost = allProductCostMap.get(sp.product_id) ?? 0;
-          const effectiveCost = saleCost > 0 ? saleCost : currentCost;
+          const supplierCost = allProductCostMap.get(sp.product_id) ?? 0;
+          const effectiveCost = supplierCost > 0 ? supplierCost : saleCost;
           totalInvestment += effectiveCost * sp.quantity;
           totalRevenue += sp.price * sp.quantity;
         }
@@ -151,7 +166,8 @@ export const SupplierDetailPage = () => {
           }
           const entry = map[sp.product_id];
           const saleCost = sp.cost ?? 0;
-          const effectiveCost = saleCost > 0 ? saleCost : (allProductCostMap.get(sp.product_id) ?? 0);
+          const supplierCost = allProductCostMap.get(sp.product_id) ?? 0;
+          const effectiveCost = supplierCost > 0 ? supplierCost : saleCost;
           entry.units += sp.quantity;
           entry.totalRevenue += sp.price * sp.quantity;
           entry.totalCost += effectiveCost * sp.quantity;
@@ -363,6 +379,9 @@ export const SupplierDetailPage = () => {
                   <TableHeadCell className="hidden sm:table-cell">
                     Precio venta
                   </TableHeadCell>
+                  <TableHeadCell className="hidden md:table-cell">
+                    Margen unit.
+                  </TableHeadCell>
                   <TableHeadCell>Stock</TableHeadCell>
                   <TableHeadCell className="hidden md:table-cell">
                     Inversión
@@ -370,28 +389,48 @@ export const SupplierDetailPage = () => {
                 </TableRow>
               </TableHead>
               <TableBody>
-                {filteredProducts.map((p) => (
-                  <TableRow key={p.product_id}>
-                    <TableCell className="font-semibold text-gray-900 dark:text-gray-100">
-                      {p.product_name}
-                    </TableCell>
-                    <TableCell>
-                      {formatCurrency(avgInvestmentCostByProduct.get(p.product_id) ?? p.cost)}
-                    </TableCell>
-                    <TableCell className="hidden sm:table-cell">
-                      {formatCurrency(p.final_price)}
-                    </TableCell>
-                    <TableCell>
-                      {p.stock}
-                      <span className="ml-1 text-xs text-gray-400 dark:text-gray-500">
-                        ({p.supplier_stock} prov.)
-                      </span>
-                    </TableCell>
-                    <TableCell className="hidden font-semibold md:table-cell">
-                      {formatCurrency(p.cost * p.supplier_stock)}
-                    </TableCell>
-                  </TableRow>
-                ))}
+                {filteredProducts.map((p) => {
+                  const unitCost = getSupplierUnitCost(
+                    supplierCosts,
+                    p.product_id,
+                    supplierId,
+                    p.cost
+                  );
+                  const breakdown = getPriceBreakdown(p, unitCost);
+
+                  return (
+                    <TableRow key={p.product_id}>
+                      <TableCell className="font-semibold text-gray-900 dark:text-gray-100">
+                        {p.product_name}
+                      </TableCell>
+                      <TableCell>{formatCurrency(breakdown.unitCost)}</TableCell>
+                      <TableCell className="hidden sm:table-cell">
+                        {formatCurrency(breakdown.unitPrice)}
+                      </TableCell>
+                      <TableCell
+                        className={`hidden font-semibold md:table-cell ${
+                          breakdown.margin >= 0
+                            ? "text-emerald-600 dark:text-emerald-300"
+                            : "text-rose-600 dark:text-rose-300"
+                        }`}
+                      >
+                        {formatCurrency(breakdown.margin)}
+                        <span className="ml-1 text-xs font-normal">
+                          ({breakdown.marginPct.toFixed(1)}%)
+                        </span>
+                      </TableCell>
+                      <TableCell>
+                        {p.stock}
+                        <span className="ml-1 text-xs text-gray-400 dark:text-gray-500">
+                          ({p.supplier_stock} prov.)
+                        </span>
+                      </TableCell>
+                      <TableCell className="hidden font-semibold md:table-cell">
+                        {formatCurrency(breakdown.unitCost * p.supplier_stock)}
+                      </TableCell>
+                    </TableRow>
+                  );
+                })}
               </TableBody>
             </DataTable>
           )}

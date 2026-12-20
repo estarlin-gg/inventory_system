@@ -134,6 +134,10 @@ export const useFinancialAnalytics = (
     return Object.values(map).map((p) => ({
       ...p,
       profit: p.totalRevenue - p.totalCost,
+      profitMargin:
+        p.totalRevenue > 0
+          ? ((p.totalRevenue - p.totalCost) / p.totalRevenue) * 100
+          : 0,
     }));
   }, [filteredSales, products]);
 

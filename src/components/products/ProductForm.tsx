@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { useForm } from "react-hook-form";
+import { useForm, useWatch } from "react-hook-form";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { HiOutlineArrowLeft } from "react-icons/hi";
@@ -10,6 +10,7 @@ import { Loading } from "../ui/Loading";
 import { PageHeader } from "../ui/PageHeader";
 import { Button } from "../ui/Button";
 import { TextArea, TextInput } from "../ui/FormControls";
+import { ProductPricingPreview } from "./ProductPricingPreview";
 
 /**
  * Numeric inputs deliver strings, but `reset()` and RHF refs may deliver
@@ -56,10 +57,16 @@ export const ProductForm = () => {
     handleSubmit,
     register,
     reset,
+    control,
     formState: { errors, isSubmitting },
   } = useForm<ProductCreate>({
     defaultValues: emptyProduct,
     resolver: zodResolver(productCreateSchema),
+  });
+
+  const [watchedPrice, watchedCost, watchedDiscount] = useWatch({
+    control,
+    name: ["price", "cost", "discount"],
   });
 
   // Evita que un refetch en segundo plano (por ejemplo, tras una venta)
@@ -212,6 +219,15 @@ export const ProductForm = () => {
             placeholder="Describe el producto (opcional)"
             containerClassName="lg:col-span-2"
             {...register("description")}
+          />
+        </div>
+
+        <div className="mt-5">
+          <ProductPricingPreview
+            price={Number(watchedPrice) || 0}
+            discount={Number(watchedDiscount) || 0}
+            fallbackCost={Number(watchedCost) || 0}
+            productId={isValidId ? parsedId ?? undefined : undefined}
           />
         </div>
 
