@@ -375,7 +375,9 @@ export const SupplierDetailPage = () => {
                     <TableCell className="font-semibold text-gray-900 dark:text-gray-100">
                       {p.product_name}
                     </TableCell>
-                    <TableCell>{formatCurrency(p.cost)}</TableCell>
+                    <TableCell>
+                      {formatCurrency(avgInvestmentCostByProduct.get(p.product_id) ?? p.cost)}
+                    </TableCell>
                     <TableCell className="hidden sm:table-cell">
                       {formatCurrency(p.final_price)}
                     </TableCell>

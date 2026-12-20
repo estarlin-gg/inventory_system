@@ -5,6 +5,7 @@ import { PageHeader } from "../components/ui/PageHeader";
 import { Button } from "../components/ui/Button";
 import { TextInput } from "../components/ui/FormControls";
 import { ProductList } from "../components/products/ProductList";
+import { ProductSupplierStockPanel } from "../components/products/ProductSupplierStockPanel";
 import { useSearch } from "../hooks/useSearch";
 import { useStore } from "../store/store";
 import { useProductQuery } from "../queries/useProductQuery";
@@ -41,6 +42,8 @@ export const InventoryPage = () => {
           onChange={(e) => setSearch(e.target.value)}
         />
       </div>
+
+      <ProductSupplierStockPanel products={productsQuery.data ?? []} />
 
       <ProductList
         data={filteredP}

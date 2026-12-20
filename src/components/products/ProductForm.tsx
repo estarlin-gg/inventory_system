@@ -12,13 +12,18 @@ import { Button } from "../ui/Button";
 import { TextArea, TextInput } from "../ui/FormControls";
 
 /**
- * Los inputs numéricos entregan strings. Los campos vacíos se normalizan a 0
- * (para que un formulario incompleto no produzca `NaN`) y los valores no
- * numéricos se dejan como `NaN` para que Zod muestre un error claro.
+ * Numeric inputs deliver strings, but `reset()` and RHF refs may deliver
+ * numbers. Empty values normalize to 0 so an incomplete form never produces
+ * `NaN`; invalid values stay `NaN` so Zod shows a clear validation message.
  */
-const toNumber = (value: string): number => {
-  if (value === undefined || value === null || value.trim() === "") return 0;
-  const parsed = Number(value);
+const toNumber = (value: unknown): number => {
+  if (value === undefined || value === null) return 0;
+  if (typeof value === "number") return value;
+  if (typeof value !== "string") return NaN;
+
+  const trimmed = value.trim();
+  if (trimmed === "") return 0;
+  const parsed = Number(trimmed);
   return Number.isFinite(parsed) ? parsed : NaN;
 };
 
